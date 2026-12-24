@@ -223,7 +223,7 @@ export default function MapView() {
       {noGL && <div className="map-loading">This device can&apos;t draw the ring in 3D. Everything else works from the menu.</div>}
       {procl && (
         <div key={procl.key} className="notice glass" style={{ ["--c" as string]: procl.color }} onAnimationEnd={(e) => { if (e.animationName === "procl") next(); }} aria-live="polite">
-          <span className="notice-emblem"><Icon name={procl.kicker.startsWith("A supply") ? "ship" : procl.kicker.startsWith("A new floor") ? "leaf" : "laurel"} size={22} /></span>
+          <span className="notice-emblem"><Icon name={procl.kicker.startsWith("A supply") ? "comet" : procl.kicker.startsWith("A new floor") ? "floor" : "tower"} size={22} /></span>
           <span className="notice-text">
             <small>{procl.kicker}</small>
             <b>{procl.big}</b>

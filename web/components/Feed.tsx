@@ -7,7 +7,7 @@ import { ink } from "../lib/theme";
 import Icon from "./Icons";
 
 const when = (a: string) => (a === "now" ? "Just now" : `${a.replace("m", " min").replace("h", " h")} ago`);
-const KIND_ICON: Record<string, string> = { score: "ship", build: "laurel", level: "leaf", invite: "spark", news: "eye" };
+const KIND_ICON: Record<string, string> = { score: "comet", build: "tower", level: "floor", invite: "spark", news: "eye" };
 
 /** One entry of the Oracle: an emblem, what happened, and when. */
 export function PostCard({ p, now }: { p: Post; now: number }) {

@@ -25,10 +25,10 @@ const TABS = [
   { key: "mine", label: "My Towers", title: "My Towers", icon: "home" },
   { key: "feed", label: "Live", title: "Live wire", icon: "eye" },
   { key: "build", label: "Build", title: "Build a Tower", icon: "plus" },
-  { key: "rank", label: "The Race", title: "The Race", icon: "laurel" },
+  { key: "rank", label: "The Race", title: "The Race", icon: "race" },
   { key: "treasury", label: "Treasury", title: "The Treasury", icon: "coins" },
-  { key: "paper", label: "Manifesto", title: "Manifesto", icon: "laws" },
-  { key: "sindaco", label: "The Core", title: "The Core", icon: "temple" },
+  { key: "paper", label: "Manifesto", title: "Manifesto", icon: "wave" },
+  { key: "sindaco", label: "The Core", title: "The Core", icon: "core" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -157,7 +157,7 @@ function Game() {
           <div className="sb"><Icon name="home" /><span><small>Towers</small><b>{city.buildings.length.toLocaleString()} <em>/ {MAX_BUILDINGS.toLocaleString()}</em></b><i className="sb-bar"><i style={{ width: `${(city.buildings.length / MAX_BUILDINGS) * 100}%` }} /></i></span></div>
           <div className="sb"><Icon name="coins" /><span><small>Tax collected</small><b>{compact(city.totalTax)} <em>S</em></b></span></div>
           <div className="sb"><Icon name="cube" /><span><small>Supply runs</small><b>{city.totalPurchases.toLocaleString()}</b></span></div>
-          <div className="sb"><Icon name="laurel" /><span><small>Leads the Race</small><b>{leader ? leader.city : "Tied"}</b></span></div>
+          <div className="sb"><Icon name="race" /><span><small>Leads the Race</small><b>{leader ? leader.city : "Tied"}</b></span></div>
           {/* Test mode is hidden: a triple click / tap here opens the test lab. */}
           <button className={`sb sb-mode ${city.mode === "testnet" || city.live ? "on" : ""}`} onClick={onModeChipClick} title={chainError() ?? undefined}>
             <span>
