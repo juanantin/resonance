@@ -6,7 +6,7 @@
 // from the Core to each district that got its token. Nothing here decides game state: it only
 // draws what the store holds. Same public API as ELYSION's RingScene.
 
-import { Application, ColorMatrixFilter, Container, Graphics, Sprite, Texture } from "pixi.js";
+import { Application, Container, Graphics, Sprite, Texture } from "pixi.js";
 import { DISTRICTS, levelForUsd } from "./config";
 import type { Building } from "./store";
 
@@ -19,6 +19,43 @@ export interface RingCallbacks {
 const hex = (c: string) => parseInt(c.slice(1), 16);
 const INK = DISTRICTS.map((d) => hex(d.colour));
 const HOT = 0xff7a3d, WARM = 0xffb36b, ICE = 0x8fd3ff, COOL = 0x3d8bff;
+/** Blend two 0xRRGGBB colours (t = 0 → a, 1 → b). */
+const mix = (a: number, b: number, t: number) => {
+  const ch = (s: number) => { const x = (a >> s) & 255, y = (b >> s) & 255; return Math.round(x + (y - x) * t) << s; };
+  return ch(16) | ch(8) | ch(0);
+};
+
+/** Lighting. Night is the city lit up from inside; day is a bright, sunlit grid with cast
+ *  shadows, glass that reflects the sky and the district colours carried by crowns and windows. */
+interface Palette {
+  day: boolean;
+  sky: [number, number][]; // gradient stops, top (0) to bottom (1)
+  ground: number; groundEdge: number; road: number; lane: number; laneA: number;
+  plaza: number; plazaRim: number;
+  left: [number, number]; right: [number, number]; top: number; edge: number; edgeA: number;
+  winOff: number; lit: number; warm: number; tint: number; tintAmt: number;
+  glow: number; shadow: number; shadowA: number; ringA: number;
+}
+const PAL: Record<Theme, Palette> = {
+  dark: {
+    day: false,
+    sky: [[0, 0x02040a], [0.38, 0x070c1d], [0.62, 0x101a3c], [0.74, 0x1b1636], [1, 0x05070d]],
+    ground: 0x0a1020, groundEdge: 0x1f2a45, road: 0x0d1428, lane: 0x8fa8d8, laneA: 0.07,
+    plaza: 0x141d36, plazaRim: 0x131a30,
+    left: [0x0b1122, 0x18213c], right: [0x141c33, 0x26314f], top: 0xc9d4ea, edge: 0x9fb4dc, edgeA: 0.35,
+    winOff: 0x0a1020, lit: 0.58, warm: 0xffd9a8, tint: 0xffffff, tintAmt: 0.1,
+    glow: 1, shadow: 0x000000, shadowA: 0.45, ringA: 1,
+  },
+  light: {
+    day: true,
+    sky: [[0, 0x3f7fe0], [0.3, 0x7fb4fb], [0.55, 0xc8e0ff], [0.7, 0xffe7cf], [1, 0xf6efe6]],
+    ground: 0xd3dbe5, groundEdge: 0xa9b6c8, road: 0x9eaabd, lane: 0x50607e, laneA: 0.12,
+    plaza: 0xf2f5f9, plazaRim: 0xeaeff5,
+    left: [0x8593ad, 0xb8c3d6], right: [0xc4cede, 0xeef2f8], top: 0xffffff, edge: 0xffffff, edgeA: 0.8,
+    winOff: 0x4d6488, lit: 0.42, warm: 0xe6f3ff, tint: 0xffffff, tintAmt: 0.4,
+    glow: 0.16, shadow: 0x26304a, shadowA: 0.22, ringA: 0.75,
+  },
+};
 
 // ─────────── layout (flat ground units; one plot = P) ───────────
 const P = 112;
@@ -131,7 +168,8 @@ export class RingScene {
   private selected: number | null = null;
   private leader = -1;
   private theme: Theme = "dark";
-  private day = new ColorMatrixFilter();
+  private pal: Palette = PAL.dark;
+  private landmarks: Container[] = [];
   private fly: { x0: number; y0: number; s0: number; x1: number; y1: number; s1: number; start: number; dur: number } | null = null;
   private drag: { x: number; y: number; wx: number; wy: number; moved: boolean } | null = null;
   private pinch: { d: number; s: number } | null = null;
@@ -164,8 +202,6 @@ export class RingScene {
     this.objects.sortableChildren = true;
     this.glowLayer.blendMode = "add";
     this.trailG.blendMode = "add";
-    this.buildGround();
-    this.buildLandmarks();
     this.buildTrails();
     this.setTheme(this.theme);
     this.starting = true;
@@ -188,54 +224,139 @@ export class RingScene {
 
   // ─────────── the sky (screen space) ───────────
   private drawSky() {
-    const w = this.host.clientWidth, h = this.host.clientHeight, g = this.bg.clear();
-    g.rect(0, 0, w, h).fill(0x05070d);
-    // a horizon glow behind the far districts, cool above, warm low
-    for (let i = 0; i < 14; i++) g.ellipse(w / 2, h * 0.34, w * (0.9 - i * 0.04), h * (0.22 - i * 0.012)).fill({ color: i < 7 ? COOL : HOT, alpha: 0.018 });
+    const w = this.host.clientWidth, h = this.host.clientHeight, g = this.bg.clear(), p = this.pal;
+    // a smooth vertical gradient, drawn as thin bands
+    const N = 64;
+    for (let i = 0; i < N; i++) {
+      const t = i / (N - 1);
+      let k = 0;
+      while (k < p.sky.length - 2 && t > p.sky[k + 1][0]) k++;
+      const [t0, c0] = p.sky[k], [t1, c1] = p.sky[k + 1];
+      g.rect(0, (h * i) / N, w, h / N + 1).fill(mix(c0, c1, Math.min(1, Math.max(0, (t - t0) / (t1 - t0)))));
+    }
     const r = rng(5);
-    for (let i = 0; i < 180; i++) g.circle(r() * w, r() * h * 0.45, r() * 1.1 + 0.2).fill({ color: 0xcfe3ff, alpha: 0.2 + r() * 0.5 });
+    if (p.day) {
+      // the sun high on the left (shadows fall down and to the right), haze and soft clouds
+      const sx = w * 0.16, sy = h * 0.12;
+      for (let i = 0; i < 12; i++) g.circle(sx, sy, 40 + i * 34).fill({ color: 0xfff4dc, alpha: 0.07 });
+      g.circle(sx, sy, 34).fill({ color: 0xfffaf0, alpha: 0.95 });
+      for (let i = 0; i < 10; i++) g.ellipse(w / 2, h * 0.46, w * (0.95 - i * 0.05), h * (0.12 - i * 0.008)).fill({ color: 0xffffff, alpha: 0.05 });
+      for (let c = 0; c < 9; c++) {
+        const cx = r() * w, cy = h * (0.06 + r() * 0.3), s = 0.6 + r() * 0.9;
+        for (let k = 0; k < 7; k++) g.ellipse(cx + (r() - 0.5) * 160 * s, cy + (r() - 0.5) * 18 * s, (50 + r() * 60) * s, (14 + r() * 12) * s).fill({ color: 0xffffff, alpha: 0.16 + r() * 0.12 });
+      }
+    } else {
+      // a horizon glow behind the far districts, cool above, warm low, and faint aurora bands
+      for (let i = 0; i < 14; i++) g.ellipse(w / 2, h * 0.36, w * (0.9 - i * 0.04), h * (0.22 - i * 0.012)).fill({ color: i < 7 ? COOL : HOT, alpha: 0.022 });
+      for (let b = 0; b < 3; b++) for (let i = 0; i < 6; i++) g.ellipse(w * (0.25 + b * 0.25), h * (0.14 + b * 0.05), w * (0.3 - i * 0.03), h * (0.05 - i * 0.006)).fill({ color: [COOL, 0xc7a6ff, ICE][b], alpha: 0.02 });
+      for (let i = 0; i < 260; i++) {
+        const x = r() * w, y = r() * r() * h * 0.55, s = r() * 1.2 + 0.25, a = 0.15 + r() * 0.6;
+        g.circle(x, y, s).fill({ color: r() < 0.15 ? 0xffe3c4 : 0xcfe3ff, alpha: a });
+        if (s > 1.25) g.circle(x, y, s * 3.5).fill({ color: 0xcfe3ff, alpha: 0.05 });
+      }
+    }
   }
 
   // ─────────── building the world ───────────
   private buildGround() {
-    const g = new Graphics();
+    const g = new Graphics(), p = this.pal;
     const R = (GRID + 8) * P;
-    g.ellipse(0, 0, R, R / 2).fill(0x0b1122);
-    g.ellipse(0, 0, R, R / 2).stroke({ width: 4, color: 0x1f2a45 });
-    // soft rim fading into the night
-    for (let i = 1; i < 10; i++) g.ellipse(0, 0, R + i * 90, (R + i * 90) / 2).stroke({ width: 90, color: 0x0b1122, alpha: 0.55 - i * 0.055 });
-    // the sound-wave ring roads
+    g.ellipse(0, 0, R, R / 2).fill(p.ground);
+    // soft rim fading into the sky
+    for (let i = 1; i < 10; i++) g.ellipse(0, 0, R + i * 90, (R + i * 90) / 2).stroke({ width: 90, color: p.ground, alpha: 0.55 - i * 0.055 });
+    g.ellipse(0, 0, R, R / 2).stroke({ width: 4, color: p.groundEdge });
+    // each district's ground carries a faint wash of its colour, and its block lanes
+    COLONY_POS.forEach(([cx, cy], i) => {
+      const c = iso(cx * P, cy * P);
+      for (let k = 0; k < 7; k++) { const r = (15 - k * 1.8) * P; g.ellipse(c.x, c.y, r, r / 2).fill({ color: INK[i], alpha: p.day ? 0.05 : 0.025 }); }
+      const RR = 12, x0 = Math.round(cx), y0 = Math.round(cy);
+      for (let k = -3; k <= 3; k++) {
+        const o = k * BLOCK, half = Math.sqrt(Math.max(0, RR * RR - o * o));
+        if (half < 1) continue;
+        const a1 = iso((x0 + o) * P, (y0 - half) * P), b1 = iso((x0 + o) * P, (y0 + half) * P);
+        const a2 = iso((x0 - half) * P, (y0 + o) * P), b2 = iso((x0 + half) * P, (y0 + o) * P);
+        g.moveTo(a1.x, a1.y).lineTo(b1.x, b1.y).stroke({ width: 18, color: p.road, alpha: p.day ? 0.5 : 0.6 });
+        g.moveTo(a2.x, a2.y).lineTo(b2.x, b2.y).stroke({ width: 18, color: p.road, alpha: p.day ? 0.5 : 0.6 });
+        g.moveTo(a1.x, a1.y).lineTo(b1.x, b1.y).stroke({ width: 1.5, color: p.lane, alpha: p.laneA * 2 });
+        g.moveTo(a2.x, a2.y).lineTo(b2.x, b2.y).stroke({ width: 1.5, color: p.lane, alpha: p.laneA * 2 });
+      }
+    });
+    // the sound-wave ring roads: asphalt, a coloured glow and a bright centre line
     RINGS.forEach((r, i) => {
       const hot = i % 2 === 1;
-      g.ellipse(0, 0, r, r / 2).stroke({ width: hot ? 14 : 10, color: hot ? HOT : COOL, alpha: hot ? 0.34 : 0.22 });
-      g.ellipse(0, 0, r, r / 2).stroke({ width: 2, color: hot ? WARM : ICE, alpha: 0.55 });
+      g.ellipse(0, 0, r, r / 2).stroke({ width: 34, color: p.road, alpha: p.day ? 0.85 : 0.9 });
+      g.ellipse(0, 0, r, r / 2).stroke({ width: hot ? 14 : 10, color: hot ? HOT : COOL, alpha: (hot ? 0.34 : 0.24) * p.ringA });
+      g.ellipse(0, 0, r, r / 2).stroke({ width: 2, color: p.day ? (hot ? HOT : COOL) : hot ? WARM : ICE, alpha: p.day ? 0.7 : 0.55 });
     });
     // avenues: from the Core to each district's beacon
     COLONY_POS.forEach(([cx, cy], i) => {
-      const p = iso(cx * P, cy * P);
-      g.moveTo(0, 0).lineTo(p.x, p.y).stroke({ width: 26, color: INK[i], alpha: 0.12 });
-      g.moveTo(0, 0).lineTo(p.x, p.y).stroke({ width: 3, color: INK[i], alpha: 0.6 });
+      const q = iso(cx * P, cy * P);
+      g.moveTo(0, 0).lineTo(q.x, q.y).stroke({ width: 40, color: p.road, alpha: 0.9 });
+      g.moveTo(0, 0).lineTo(q.x, q.y).stroke({ width: 26, color: INK[i], alpha: p.day ? 0.16 : 0.12 });
+      g.moveTo(0, 0).lineTo(q.x, q.y).stroke({ width: 3, color: INK[i], alpha: p.day ? 0.85 : 0.6 });
     });
-    // plazas: a lit disc under each beacon and the Core
-    g.ellipse(0, 0, CORE_CLEAR * P, (CORE_CLEAR * P) / 2).fill({ color: 0x16203a, alpha: 0.95 }).stroke({ width: 4, color: WARM, alpha: 0.6 });
+    // plazas: a disc under each beacon and the Core
+    g.ellipse(0, 0, CORE_CLEAR * P, (CORE_CLEAR * P) / 2).fill({ color: p.plaza, alpha: 0.95 }).stroke({ width: 4, color: WARM, alpha: 0.7 });
+    g.ellipse(0, 0, CORE_CLEAR * P * 0.7, (CORE_CLEAR * P * 0.7) / 2).stroke({ width: 2, color: WARM, alpha: 0.35 });
     COLONY_POS.forEach(([cx, cy], i) => {
-      const p = iso(cx * P, cy * P), r = (LANDMARK_CLEAR - 0.6) * P;
-      g.ellipse(p.x, p.y, r, r / 2).fill({ color: 0x131a30, alpha: 0.95 }).stroke({ width: 4, color: INK[i], alpha: 0.7 });
-      g.ellipse(p.x, p.y, r * 0.62, r * 0.31).stroke({ width: 2, color: INK[i], alpha: 0.35 });
+      const q = iso(cx * P, cy * P), r = (LANDMARK_CLEAR - 0.6) * P;
+      g.ellipse(q.x, q.y, r, r / 2).fill({ color: p.plazaRim, alpha: 0.95 }).stroke({ width: 4, color: INK[i], alpha: 0.75 });
+      g.ellipse(q.x, q.y, r * 0.62, r * 0.31).stroke({ width: 2, color: INK[i], alpha: 0.4 });
     });
     this.ground.addChild(g);
   }
 
-  /** Draws an isometric box: left and right faces, a lit top. Origin at the front bottom corner. */
-  private box(g: Graphics, w: number, h: number, ink: number, lit: boolean, top = 0xe9eef8) {
-    const hw = w * 0.866, hh = w * 0.5;
-    g.poly([0, 0, -hw, -hh, -hw, -hh - h, 0, -h]).fill(0x141b2e);
-    g.poly([0, 0, hw, -hh, hw, -hh - h, 0, -h]).fill(0x1d2640);
-    g.poly([0, -h, -hw, -hh - h, 0, -2 * hh - h, hw, -hh - h]).fill(top);
-    for (let k = 9; k < h - 5; k += 9) {
-      g.moveTo(3, -k).lineTo(hw - 3, -hh - k).stroke({ width: 2, color: ink, alpha: lit ? 0.9 : 0.35 });
-      g.moveTo(-3, -k).lineTo(-hw + 3, -hh - k).stroke({ width: 2, color: ink, alpha: lit ? 0.45 : 0.16 });
+  /** A shadow at the foot of a box: a soft contact shadow, and in daylight one cast down-right. */
+  private shadow(g: Graphics, w: number, h: number, cap = 170) {
+    const p = this.pal, hw = w * 0.866, hh = w * 0.5;
+    if (p.day) {
+      const dx = Math.min(h * 0.6, cap), dy = dx * 0.5;
+      g.poly([0, -2 * hh, hw, -hh, hw + dx, -hh + dy, dx, dy, -hw + dx, -hh + dy, -hw, -hh]).fill({ color: p.shadow, alpha: p.shadowA });
     }
+    g.ellipse(0, -hh + 2, w * 1.2, w * 0.62).fill({ color: p.shadow, alpha: p.shadowA * 0.8 });
+    g.ellipse(0, -hh + 1, w * 0.95, w * 0.5).fill({ color: p.shadow, alpha: p.shadowA * 0.6 });
+  }
+
+  /** Draws an isometric box: shaded left and right faces with a grid of windows (some lit),
+   *  a crown band in the district colour, a lit top and bright edges. Origin at the front bottom corner. */
+  private box(g: Graphics, w: number, h: number, ink: number, seed: number, top?: number, dim = false) {
+    const p = this.pal, hw = w * 0.866, hh = w * 0.5;
+    const bands = 10;
+    for (let i = 0; i < bands; i++) {
+      const y0 = (-h * i) / bands, y1 = (-h * (i + 1)) / bands - 0.6, f = i / (bands - 1);
+      g.poly([0, y0, -hw, -hh + y0, -hw, -hh + y1, 0, y1]).fill(mix(p.left[0], p.left[1], f));
+      g.poly([0, y0, hw, -hh + y0, hw, -hh + y1, 0, y1]).fill(mix(p.right[0], p.right[1], f));
+    }
+    // windows, floor by floor
+    const r = rng(seed), fh = 9, cols = Math.max(2, Math.round(w / 9));
+    const lit = dim ? p.lit * 0.5 : p.lit, glass = mix(ink, p.tint, p.tintAmt);
+    for (let k = 7; k < h - 13; k += fh) {
+      for (const side of [-1, 1]) {
+        const X = (u: number) => side * hw * u, Y = (u: number, z: number) => -hh * u - z;
+        for (let c = 0; c < cols; c++) {
+          const u0 = (c + 0.2) / cols, u1 = (c + 0.8) / cols, on = r() < lit;
+          const col = on ? (r() < 0.22 ? p.warm : glass) : p.winOff;
+          const a = on ? (side > 0 ? 1 : 0.72) : p.day ? 0.55 : 0.9;
+          g.poly([X(u0), Y(u0, k), X(u1), Y(u1, k), X(u1), Y(u1, k + 5), X(u0), Y(u0, k + 5)]).fill({ color: col, alpha: a });
+        }
+      }
+    }
+    // the crown: a band of district colour round the top floor
+    for (const side of [-1, 1]) {
+      const X = (u: number) => side * hw * u, Y = (u: number, z: number) => -hh * u - z;
+      g.poly([X(0), Y(0, h - 9), X(1), Y(1, h - 9), X(1), Y(1, h - 3), X(0), Y(0, h - 3)]).fill({ color: ink, alpha: side > 0 ? 1 : 0.75 });
+    }
+    g.poly([0, -h, -hw, -hh - h, 0, -2 * hh - h, hw, -hh - h]).fill(top ?? p.top).stroke({ width: 1.5, color: ink, alpha: 0.85 });
+    // light catching the front edge and the two top edges
+    g.moveTo(0, 0).lineTo(0, -h).stroke({ width: 1.5, color: p.edge, alpha: p.edgeA });
+    g.moveTo(-hw, -hh - h).lineTo(0, -h).lineTo(hw, -hh - h).stroke({ width: 1.5, color: p.edge, alpha: p.edgeA });
+  }
+
+  /** A small light at the tip of an antenna: a halo at night, a red aircraft light by day. */
+  private tipLight(g: Graphics, x: number, y: number, r: number, ink: number) {
+    if (this.pal.day) { g.circle(x, y, r * 0.8).fill(0xff5a4a); return; }
+    for (let k = 0; k < 4; k++) g.circle(x, y, r * (1.6 + k * 0.9)).fill({ color: ink, alpha: 0.12 });
+    g.circle(x, y, r).fill(0xffffff);
   }
 
   /** A tower's picture, cached per district, style and floor count. */
@@ -244,28 +365,32 @@ export class RingScene {
     const hit = this.tex.get(key);
     if (hit) return hit;
     const g = new Graphics();
-    const ink = INK[d];
+    const ink = INK[d], seed = d * 1000 + style * 100 + floors;
     const fh = 9;
     if (style === 0) {
       // spire: slim and tall, an antenna with a light
-      const h = 30 + floors * fh * 1.25;
-      this.box(g, 22, h, ink, true);
-      g.moveTo(0, -h - 22).lineTo(0, -h - 22 - 26 - floors * 2).stroke({ width: 3, color: ink });
-      g.circle(0, -h - 22 - 26 - floors * 2, 4).fill(0xffffff);
+      const h = 30 + floors * fh * 1.25, tip = -h - 22 - 26 - floors * 2;
+      this.shadow(g, 22, h + 30);
+      this.box(g, 22, h, ink, seed);
+      g.moveTo(0, -h - 22).lineTo(0, tip).stroke({ width: 3, color: this.pal.day ? 0x6a7894 : ink });
+      this.tipLight(g, 0, tip, 4, ink);
     } else if (style === 1) {
       // stack: a wide block with a narrower one on top
-      const h = 18 + floors * fh * 0.8;
-      this.box(g, 40, h, ink, true);
+      const h = 18 + floors * fh * 0.8, h2 = 10 + floors * 3;
+      this.shadow(g, 40, h + h2);
+      this.box(g, 40, h, ink, seed);
       const g2 = new Graphics();
-      this.box(g2, 26, 10 + floors * 3, ink, true);
+      this.box(g2, 26, h2, ink, seed + 7);
       g2.position.set(0, -h - 12);
       g.addChild(g2);
     } else {
       // dome: a block crowned with a glass dome in the district's colour
       const h = 18 + floors * fh;
-      this.box(g, 32, h, ink, false);
-      g.ellipse(0, -h - 16, 24, 12).fill({ color: ink, alpha: 0.85 });
-      g.ellipse(0, -h - 22, 18, 14).fill({ color: ink, alpha: 0.55 }).stroke({ width: 2, color: 0xffffff, alpha: 0.7 });
+      this.shadow(g, 32, h + 30);
+      this.box(g, 32, h, ink, seed, undefined, true);
+      g.ellipse(0, -h - 16, 24, 12).fill({ color: mix(ink, 0x000000, 0.25), alpha: 0.95 });
+      g.ellipse(0, -h - 22, 18, 14).fill({ color: ink, alpha: this.pal.day ? 0.8 : 0.6 }).stroke({ width: 2, color: 0xffffff, alpha: 0.7 });
+      g.ellipse(-6, -h - 28, 6, 4).fill({ color: 0xffffff, alpha: 0.55 });
     }
     const b = g.getLocalBounds();
     const t = this.app.renderer.generateTexture({ target: g, resolution: 2 });
@@ -283,27 +408,32 @@ export class RingScene {
   }
 
   private buildLandmarks() {
+    const p = this.pal;
     // the Core: the tallest spire in the city, at the centre of every ring
     const core = new Graphics();
-    this.box(core, 70, 520, WARM, true, 0xfff0de);
+    this.shadow(core, 70, 760, 600);
+    this.box(core, 70, 520, WARM, 9001, mix(p.top, WARM, 0.18));
     core.moveTo(0, -560).lineTo(0, -760).stroke({ width: 6, color: WARM });
-    core.circle(0, -760, 10).fill(0xffffff);
+    this.tipLight(core, 0, -760, 10, WARM);
     this.add(core, 0, 60);
     const halo = new Graphics();
     for (let i = 0; i < 8; i++) halo.circle(0, -420, 90 + i * 40).fill({ color: HOT, alpha: 0.05 });
     this.glowLayer.addChild(halo);
+    this.landmarks.push(core, halo);
     // a beacon per district
     COLONY_POS.forEach((_, i) => {
-      const p = colonyScreen(i);
+      const q = colonyScreen(i);
       const b = new Graphics();
-      this.box(b, 46, 300, INK[i], true, 0xf4f7fc);
+      this.shadow(b, 46, 430, 420);
+      this.box(b, 46, 300, INK[i], 9100 + i);
       b.moveTo(0, -330).lineTo(0, -430).stroke({ width: 4, color: INK[i] });
-      b.circle(0, -430, 7).fill(0xffffff);
-      this.add(b, p.x, p.y + 40);
+      this.tipLight(b, 0, -430, 7, INK[i]);
+      this.add(b, q.x, q.y + 40);
       const glow = new Graphics();
-      for (let k = 0; k < 6; k++) glow.circle(p.x, p.y - 300, 50 + k * 30).fill({ color: INK[i], alpha: 0.05 });
+      for (let k = 0; k < 6; k++) glow.circle(q.x, q.y - 300, 50 + k * 30).fill({ color: INK[i], alpha: 0.05 });
       this.glowLayer.addChild(glow);
       this.beacons.push(glow);
+      this.landmarks.push(b, glow);
     });
     this.selRing.visible = false;
   }
@@ -445,21 +575,32 @@ export class RingScene {
     g.ellipse(p.x, p.y, r * 1.1, r * 0.55).stroke({ width: 2, color: WARM, alpha: 0.5 });
   }
 
-  /** Dark is the city at night (the default); light lifts it to a blue-hour dusk. */
+  /** Dark is the city at night (the default); light is the same city in full daylight. The
+   *  whole scene is redrawn in the new light: sky, ground, landmarks and every tower picture. */
   setTheme(theme: Theme) {
     this.theme = theme;
     if (!this.app) return;
-    const m = this.day;
-    m.reset();
-    if (theme === "light") {
-      m.brightness(1.55, false);
-      m.saturate(-0.15, true);
-      this.world.filters = [m];
-      this.bg.filters = [m];
-    } else {
-      this.world.filters = [];
-      this.bg.filters = [];
+    this.pal = PAL[theme];
+    this.ground.removeChildren().forEach((c) => c.destroy({ children: true }));
+    this.buildGround();
+    this.landmarks.forEach((o) => o.destroy({ children: true }));
+    this.landmarks = [];
+    this.beacons = [];
+    this.buildLandmarks();
+    const old = [...this.tex.values()];
+    this.tex.clear();
+    for (const h of this.homes.values()) {
+      const [d, st, f] = h.key.split("-").map(Number);
+      const tx = this.towerTex(d, st, f);
+      h.sprite.texture = tx.t;
+      h.sprite.anchor.set(tx.ax, tx.ay);
     }
+    old.forEach((e) => e.t.destroy(true));
+    this.glowLayer.alpha = this.pal.glow;
+    this.trailG.blendMode = this.pal.day ? "normal" : "add";
+    this.trailG.alpha = this.pal.day ? 0.7 : 1;
+    this.drawSky();
+    this.lights();
   }
   /** Window glow at the foot of every tower (lit towers make a district shine at night). */
   private lights() {

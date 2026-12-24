@@ -1,7 +1,7 @@
 /* RESONANCE — a city on Sonic at night.
    The world is a dark grid of sound-wave ring roads with light trails; the interface is graphite
    glass with hairline edges, an orange-to-blue gradient for the main action and the accents,
-   Space Grotesk for names and titles, Inter for everything you read quickly.
+   Unbounded for the RESONANCE title, Space Grotesk for names and headings, Inter for everything you read quickly.
    Layout (from ELYSION): identity, chips and the stat bar top left; "The Whole Grid" top centre;
    Night and the wallet top right; the Live wire feed on the left; the selected tower or district
    on the right; the dock along the bottom with Build at its centre. (Variables keep ELYSION's
@@ -29,6 +29,7 @@
   --split-a: #ff7a3d;
   --split-b: #8fd3ff;
   --split-c: #3d8bff;
+  --title: "Unbounded", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --gap: 28px;
@@ -97,7 +98,7 @@ a { color: inherit; text-decoration: none; }
   box-shadow: inset 0 0 0 4px rgba(255, 140, 80, 0.08), 0 10px 30px -14px rgba(0, 0, 0, 0.7);
 }
 .brand-word { display: flex; flex-direction: column; }
-.brand-name { font-family: var(--display); font-weight: 600; font-size: 40px; letter-spacing: 0.14em; line-height: 0.95; color: var(--ivory); }
+.brand-name { font-family: var(--title); font-weight: 600; font-size: 36px; letter-spacing: 0.06em; line-height: 1; color: var(--ivory); background: linear-gradient(180deg, #ffffff 30%, #d9e4ff); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.7)); }
 .brand-tag { font-size: 14px; color: #8b93a8; margin-top: 6px; }
 .chips { display: flex; gap: 10px; flex-wrap: wrap; }
 .chip-pair { display: inline-flex; border: 1px solid var(--edge); border-radius: 999px; overflow: hidden; background: rgba(14, 18, 30, 0.7); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); }
@@ -343,7 +344,7 @@ a { color: inherit; text-decoration: none; }
   .brand { gap: 10px; }
   .brand-emblem { width: 44px; height: 44px; }
   .brand-emblem .mark { width: 28px; height: 28px; }
-  .brand-name { font-size: 26px; }
+  .brand-name { font-size: 24px; }
   .brand-tag { display: none; }
   .chips { display: none; }
   .statbar { width: calc(100vw - 28px); overflow-x: auto; scrollbar-width: none; padding: 2px 4px; }
@@ -358,7 +359,7 @@ a { color: inherit; text-decoration: none; }
   .theme-toggle span { display: none; }
   .btn.wallet { padding: 0; width: 44px; height: 44px; justify-content: center; font-size: 0; gap: 0; }
   .btn.wallet .ico { width: 20px; height: 20px; }
-  .brand-name { letter-spacing: 0.1em; }
+  .brand-name { letter-spacing: 0.04em; }
   .wallet-bal { display: none; }
   .notice { top: 172px; bottom: auto; width: calc(100vw - 28px); padding: 10px 14px 10px 10px; }
   .notice b { font-size: 20px; }
@@ -419,3 +420,11 @@ a { color: inherit; text-decoration: none; }
 .launch .table td { padding: 6px 4px; border-bottom: 1px solid var(--hair); }
 .launch a { color: var(--gold-light); }
 .launch .small { font-size: 13px; }
+
+/* ───────── day: the map is bright, so names on it switch to dark ink ───────── */
+[data-theme="light"] .pl-name, [data-theme="light"] .inscription b { color: #141b2e; text-shadow: 0 0 10px rgba(255, 255, 255, 0.95), 0 0 2px rgba(255, 255, 255, 0.9); }
+[data-theme="light"] .pl-sub, [data-theme="light"] .inscription span { color: #3a4560; text-shadow: 0 0 8px rgba(255, 255, 255, 0.95); }
+[data-theme="light"] .pl-lead, [data-theme="light"] .place-label.main .pl-name, [data-theme="light"] .place-label:hover .pl-name, [data-theme="light"] .place-label.sel .pl-name { color: #d4561c; text-shadow: 0 0 10px rgba(255, 255, 255, 0.95); }
+[data-theme="light"] .brand-name { background: linear-gradient(180deg, #1a2238 30%, #3d4f7a); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 1px 8px rgba(255, 255, 255, 0.8)); }
+[data-theme="light"] .brand-tag { color: #2c3650; text-shadow: 0 0 8px rgba(255, 255, 255, 0.9); }
+[data-theme="light"] .app::after { opacity: 0; }
