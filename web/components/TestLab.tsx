@@ -1,0 +1,177 @@
+"use client";
+
+import { useState } from "react";
+import { parseEther, type Address } from "viem";
+import { useAccount, useChainId, useSwitchChain } from "wagmi";
+import { useConnectWallet } from "./WalletSheet";
+import { chainError, connectCity, describeError, rememberCity, savedCity, testActions } from "../lib/chain";
+import { DEPLOY_STEPS, deployTestCity } from "../lib/deploy";
+import { CHAIN, EXPLORER } from "../lib/wagmi";
+import { GAME, TICKER, TOKENS } from "../lib/config";
+import { formatCountdown } from "../lib/romeTime";
+import { setMode, useCity } from "../lib/store";
+import { short } from "./WalletButton";
+import { useNow } from "./Panels";
+
+const GAS_LINKS = [["Bridge HYPE to Elysium", "https://montramarkets.xyz/bridge"]];
+
+export default function TestLab() {
+  const city = useCity();
+  const now = useNow();
+  const { address, isConnected } = useAccount();
+  const chainId = useChainId();
+  const { connectWallet } = useConnectWallet();
+  const { switchChain } = useSwitchChain();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [step, setStep] = useState(-1);
+  const [eb, setEb] = useState(600);
+  const [tax, setTax] = useState("2");
+  const [price, setPrice] = useState("");
+  const [other, setOther] = useState("");
+  const c = city.chain;
+  const vault = savedCity();
+
+  const act = (label: string, fn: () => Promise<unknown>) => {
+    setBusy(label);
+    setMsg(null);
+    fn()
+      .then((r) => setMsg({ ok: true, text: typeof r === "string" ? r : "Done " }))
+      .catch((e) => setMsg({ ok: false, text: describeError(e) }))
+      .finally(() => setBusy(null));
+  };
+
+  if (city.mode !== "testnet") {
+    return (
+      <div className="tab">
+        <p>You&apos;re looking at <b>sample data</b>. The test lab runs the real contracts on <b>Elysium</b> with test tokens (tRESONANCE, tHYPE and test copies of the five Montra tokens) that have no value. Elysium has no public test network, so deploying costs a little real HYPE for gas.</p>
+        <button className="btn primary wide" onClick={() => setMode("testnet")}>Switch to test mode</button>
+      </div>
+    );
+  }
+
+  const deploy = () =>
+    act("deploy", async () => {
+      setStep(0);
+      const v = await deployTestCity({ earlyBird: eb }, setStep);
+      rememberCity(v);
+      await connectCity(v, address ?? null);
+      return `Your test ring is live. Grab test ${TICKER} below and found a home.`;
+    });
+
+  const pendingFunds = city.residentsFunds + city.streetFunds;
+  const ebLeft = c ? c.earlyBirdEnd - now : 0;
+
+  return (
+    <div className="tab">
+      <h3>1 · Wallet</h3>
+      {!isConnected ? (
+        <>
+          <button className="btn primary wide" onClick={connectWallet}>Connect wallet</button>
+          <p className="muted small">Use a wallet just for testing (MetaMask, Coinbase Wallet, Rabby). On a phone, open this page inside the wallet app&apos;s browser.</p>
+        </>
+      ) : chainId !== CHAIN.id ? (
+        <button className="btn primary wide" onClick={() => switchChain({ chainId: CHAIN.id })}>Switch wallet to Elysium</button>
+      ) : (
+        <div className="stat-grid">
+          <div><span className="muted">Wallet</span><b>{short(address!)}</b></div>
+          <div><span className="muted">HYPE (gas)</span><b>{c ? c.gasBalance.toFixed(4) : "…"}</b></div>
+        </div>
+      )}
+      <p className="muted small">
+        Gas on Elysium is paid in HYPE.{" "}
+        {GAS_LINKS.map(([n, u]) => (
+          <a key={u} href={u} target="_blank" rel="noreferrer">{n}</a>
+        ))}
+        . A deploy plus a test session costs well under 0.05 HYPE.
+      </p>
+
+      <h3>2 · Test ring</h3>
+      {!vault ? (
+        <>
+          <p>Deploy your own copy of {GAME.name} with test tokens. Your wallet asks you to confirm {DEPLOY_STEPS.length} times.</p>
+          <label className="muted small">Early bird length for this test</label>
+          <div className="row">
+            {[[600, "10 min"], [3600, "1 hour"], [21600, "6 hours (real)"]].map(([s, l]) => (
+              <button key={s} className={`btn small ${eb === s ? "primary" : ""}`} onClick={() => setEb(s as number)}>{l}</button>
+            ))}
+          </div>
+          <button className="btn primary wide" disabled={!isConnected || chainId !== CHAIN.id || !!busy} onClick={deploy}>
+            {busy === "deploy" ? "Deploying…" : "Deploy test ring"}
+          </button>
+          {step >= 0 && (
+            <ol className="steps">
+              {DEPLOY_STEPS.map((s, i) => (
+                <li key={s} className={i < step ? "done" : i === step ? "now" : ""}>{i < step ? "" : i === step ? "⏳" : "·"} {s}</li>
+              ))}
+            </ol>
+          )}
+          <p className="muted small">Already have one? Paste its vault address:</p>
+          <div className="row">
+            <input className="input" placeholder="0x…" value={other} onChange={(e) => setOther(e.target.value.trim())} />
+            <button className="btn" disabled={!/^0x[0-9a-fA-F]{40}$/.test(other)} onClick={() => { rememberCity(other as Address); act("load", () => connectCity(other as Address, address ?? null)); }}>Load</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="addr">
+            Vault <a href={`${EXPLORER}/address/${vault}`} target="_blank" rel="noreferrer">{short(vault)}</a>
+            {c && <> · NFT <a href={`${EXPLORER}/address/${c.nft}`} target="_blank" rel="noreferrer">{short(c.nft)}</a></>}
+          </div>
+          <div className="row">
+            <button className="btn small" onClick={() => { navigator.clipboard?.writeText(window.location.href); setMsg({ ok: true, text: "Link copied: anyone with it opens this test city." }); }}>Copy share link</button>
+            <button className="btn small ghost" onClick={() => { rememberCity(null); connectCity(null, null); setMode("preview"); setMode("testnet"); }}>Forget this city</button>
+          </div>
+          {!c && <p className="muted small">{chainError() ? `Can't read the ring: ${chainError()}` : "Loading the ring from Elysium…"}</p>}
+        </>
+      )}
+
+      {c && (
+        <>
+          <h3>3 · Try everything</h3>
+          <div className="stat-grid">
+            <div><span className="muted">Your test {TICKER}</span><b>{Math.floor(city.resonanceBalance).toLocaleString()}</b></div>
+            <div><span className="muted">Early bird</span><b>{c.isEarlyBird ? `ends in ${formatCountdown(ebLeft)}` : c.earlyBirdFinalized ? "over, paid out" : "over"}</b></div>
+            <div><span className="muted">tHYPE waiting to buy</span><b>{pendingFunds.toLocaleString("en-US", { maximumFractionDigits: 3 })}</b></div>
+          </div>
+          <div className="lab-actions">
+            <button className="btn" disabled={!!busy} onClick={() => act("faucet", testActions.faucet)}>{busy === "faucet" ? "…" : `Get 1,000,000 test ${TICKER}`}</button>
+            <div className="row">
+              <input className="input narrow" value={tax} onChange={(e) => setTax(e.target.value)} inputMode="decimal" />
+              <button className="btn" disabled={!!busy} onClick={() => act("trade", () => testActions.simulateTrading(parseEther(tax || "0")))}>{busy === "trade" ? "…" : `Simulate ${TICKER} trading`}</button>
+            </div>
+            <p className="muted small">Stands in for real trading on Montra: books that many tHYPE of creator fees for the vault in the test fee hook (min {c.minOrder.toLocaleString()} tHYPE per buy).</p>
+            <button className="btn" disabled={!!busy} onClick={() => act("collect", testActions.collectFees)}>{busy === "collect" ? "…" : "Collect creator fees"}</button>
+            <p className="muted small">Pulls the fees into the vault and splits them: 70% homes, 15% Games pool, 15% ops.</p>
+            <button className="btn" disabled={!!busy} onClick={() => act("buy", testActions.requestBuy)}>{busy === "buy" ? "…" : "Trigger a buy (requestBuy)"}</button>
+            {c.pausedUntil > now && <p className="warn small">Buying paused for {formatCountdown(c.pausedUntil - now)} after a rejected order.</p>}
+            {c.lastBuyAt + c.minInterval > now && <p className="muted small">Next buy allowed in {formatCountdown(c.lastBuyAt + c.minInterval - now)}.</p>}
+            {c.isEarlyBird && <p className="muted small">During early bird, buys fill the early-bird pool; it&apos;s paid to early-bird buildings when the window ends (then hit Settle).</p>}
+            <div className="row">
+              <button className="btn small" disabled={!!busy} onClick={() => act("settle", testActions.settle)}>Settle</button>
+              <button className="btn small" disabled={!!busy || city.opsFunds <= 0} onClick={() => act("ops", testActions.payOps)}>Pay ops share</button>
+            </div>
+          </div>
+
+          {address && c.oracleOwner === address.toLowerCase() && (
+            <>
+              <h3>4 · Test controls (only you)</h3>
+              <p className="muted small">Move the test prices to check the rules. Current {TICKER} price: ${city.resonanceUsd}</p>
+              <div className="row">
+                <input className="input narrow" placeholder="0.002" value={price} onChange={(e) => setPrice(e.target.value)} inputMode="decimal" />
+                <button className="btn small" disabled={!!busy || !Number(price)} onClick={() => act("price", () => testActions.setResonancePrice(Number(price)))}>Set {TICKER} price</button>
+              </div>
+              <div className="row">
+                <button className={`btn small ${c.adapterQuality === 10_000 ? "primary" : ""}`} disabled={!!busy} onClick={() => act("q", () => testActions.setQuality(10_000))}>Normal fills</button>
+                <button className={`btn small ${c.adapterQuality < 9_600 ? "primary" : ""}`} disabled={!!busy} onClick={() => act("q", () => testActions.setQuality(9_000))}>Bad fills (10% off)</button>
+              </div>
+              <p className="muted small">With bad fills, the next buy is rejected and buying pauses 6 hours: the protection working.</p>
+            </>
+          )}
+        </>
+      )}
+      {msg && <p className={msg.ok ? "ok-box" : "err-box"}>{msg.text}</p>}
+      <p className="preview-note">Testnet: tokens have no value. The weekly Games still close on the real Sunday deadline (20:00 Rome).</p>
+    </div>
+  );
+}
