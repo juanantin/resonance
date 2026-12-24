@@ -5,7 +5,7 @@
 # with body {"ref":"main"} and a fine-grained token (this repo only, Actions: read and write).
 # The schedule below stays as a backup; the concurrency group keeps runs from overlapping.
 # Setup (once, in the repo's Settings → Secrets and variables → Actions):
-#   secret   KEEPER_PRIVATE_KEY  a NEW wallet used only for this, holding ~1 HYPE for gas
+#   secret   KEEPER_PRIVATE_KEY  a NEW wallet used only for this, holding a few S for gas
 #   variable RESONANCE_VAULT      the vault address (optional: otherwise read from web/lib/config.ts)
 # Until the city is live the job does nothing. "Run workflow" on the Actions tab runs it by hand.
 name: keeper

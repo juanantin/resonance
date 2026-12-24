@@ -1,14 +1,15 @@
 import { GAME } from "../lib/config";
 
-// The game's mark: a temple front inside an orbit ring (the ring around Elysium).
+// The game's mark: the Core's spire rising from three sound-wave ring roads (RESONANCE's own mark).
 
 export function Rosette({ size = 44 }: { size?: number }) {
   return (
     <svg className="mark" width={size} height={size} viewBox="0 0 48 48" aria-hidden>
-      <ellipse cx="24" cy="25" rx="22" ry="8" fill="none" stroke="currentColor" strokeWidth="1.1" transform="rotate(-16 24 25)" opacity="0.85" />
-      <path d="M13 17.5 L24 11 L35 17.5 Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-      <path d="M14 19.5 H34 M16 21 V32 M20.5 21 V32 M27.5 21 V32 M32 21 V32 M13 33.5 H35 M12 36 H36" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-      <circle cx="42.5" cy="18.8" r="1.8" fill="currentColor" />
+      <ellipse cx="24" cy="32" rx="20" ry="7" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.55" />
+      <ellipse cx="24" cy="32" rx="13" ry="4.6" fill="none" stroke="currentColor" strokeWidth="1.3" opacity="0.8" />
+      <ellipse cx="24" cy="32" rx="6.5" ry="2.3" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M24 32 V9" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="24" cy="7" r="2.2" fill="currentColor" />
     </svg>
   );
 }

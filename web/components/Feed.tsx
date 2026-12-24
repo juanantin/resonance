@@ -39,10 +39,10 @@ export function FeedPanel({ onOpen }: { onOpen?: () => void }) {
   useEffect(() => startFeed(), []);
   const fresh = posts.filter((p) => now - p.at < 10 * 60_000).length;
   return (
-    <aside className="oracle glass" aria-label="The Oracle">
+    <aside className="oracle glass" aria-label="Live wire">
       <button className="oracle-head" onClick={onOpen}>
         <Icon name="spark" size={20} />
-        <span>The Oracle</span>
+        <span>Live wire</span>
         {fresh > 0 && <i className="badge">{Math.min(9, fresh)}</i>}
       </button>
       {posts.slice(0, 3).map((p) => (

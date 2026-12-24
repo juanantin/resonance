@@ -8,7 +8,7 @@ import Providers from "./Providers";
 import { describeError } from "../lib/chain";
 import { GAME, TICKER } from "../lib/config";
 import { EXPLORER } from "../lib/wagmi";
-import { STEPS, checkToken, delaySeconds, freshLaunch, loadLaunch, saveLaunch, verifyLaunch, type LaunchState, type TokenCheck, type Verify } from "../lib/launch";
+import { STEPS, delaySeconds, freshLaunch, loadLaunch, saveLaunch, verifyLaunch, type LaunchState, type Verify } from "../lib/launch";
 
 /** The launch page (not linked from the game): deploys the real city from your own wallet. */
 export default function Launch() {
@@ -34,7 +34,6 @@ function Wizard() {
   const [s, setS] = useState<LaunchState | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [check, setCheck] = useState<TokenCheck | null>(null);
   const [verify, setVerify] = useState<Verify | null>(null);
   const [confirmNft, setConfirmNft] = useState("");
   const now = Math.floor(Date.now() / 1000);
@@ -52,7 +51,8 @@ function Wizard() {
   const inputProblems = useMemo(() => {
     if (!inputs) return ["Loading…"];
     const p: string[] = [];
-    if (!isAddress(inputs.resonance)) p.push(`${TICKER} token address`);
+    if (!inputs.tokenName.trim() || !inputs.tokenSymbol.trim()) p.push("Token name and symbol");
+    if (!(inputs.devBuyS >= 0)) p.push("First buy");
     if (!isAddress(inputs.ops)) p.push("Ops wallet address");
     if (!isAddress(inputs.admin)) p.push("Admin (timelock) address");
     if (!inputs.start) p.push("Building start time");
@@ -60,22 +60,11 @@ function Wizard() {
     if (!(inputs.timelockHours >= 0)) p.push("Timelock delay");
     return p;
   }, [inputs]);
-  const started = !!s?.oracle;
+  const started = !!s?.relay;
+  const launched = !!s?.resonance;
 
   if (!s || !inputs) return <main className="launch"><p>Loading…</p></main>;
   const set = (patch: Partial<LaunchState["inputs"]>) => setS({ ...s, inputs: { ...inputs, ...patch } });
-
-  const runCheck = async () => {
-    setError(null);
-    setBusy("check");
-    try {
-      setCheck(await checkToken(inputs.resonance as Address, address ?? null));
-    } catch (e) {
-      setError(describeError(e));
-    } finally {
-      setBusy(null);
-    }
-  };
 
   const nextIndex = STEPS.findIndex((st) => !st.done(s));
   const run = async (i: number) => {
@@ -86,6 +75,7 @@ function Wizard() {
     try {
       const patch = await st.run(s, address);
       setS((cur) => (cur ? { ...cur, ...patch } : cur));
+      setConfirmNft("");
     } catch (e) {
       setError(`${st.title}: ${describeError(e)}`);
     } finally {
@@ -105,7 +95,7 @@ function Wizard() {
   };
 
   const configSnippet = s.vault
-    ? `${inputs.timelockHours < 48 ? "export const REHEARSAL" : "export const LIVE"} = {\n  vault: "${s.vault}",\n  resonance: "${inputs.resonance}",\n};`
+    ? `${inputs.timelockHours < 48 ? "export const REHEARSAL" : "export const LIVE"} = {\n  vault: "${s.vault}",\n  resonance: "${s.resonance}",\n};`
     : "";
 
   return (
@@ -125,28 +115,45 @@ function Wizard() {
       <section className="launch-card">
         <h2>Before you start</h2>
         <ol>
-          <li>Your wallet must send through <b>Kinetiq&apos;s RPC</b> (<code>https://rpc.elysium.kinetiq.xyz</code>), not Montra&apos;s: Montra&apos;s only carries Montra&apos;s own transactions and refuses new contracts.</li>
-          <li>Launch {TICKER} on <b>montramarkets.xyz</b>: pair <b>HYPE</b>, the fee tier you want, creator route <b>&ldquo;Your wallet&rdquo;</b> (this wallet). Not &ldquo;holders&rdquo; or a split: the city needs the stream.</li>
-          <li>Fees from trading before the last step are not lost: Montra moves them to the vault with the stream.</li>
-          <li>Keep about 0.5 HYPE for gas on Elysium. Every step is one confirmation in your wallet; you can close this page and come back.</li>
+          <li>Your wallet on <b>Sonic</b> (chain 146) with a few hundred <b>S</b>: gas is tiny, the rest is your optional first buy.</li>
+          <li>This page launches {TICKER} through <b>Bullshot&apos;s own launcher</b>, the same contract its site uses, so it is a normal Bullshot token in a Uniswap v3 pool against wS. The one difference: the fee recipient is the city&apos;s relay, not your wallet (Bullshot&apos;s form always names your wallet).</li>
+          <li>Fees from trading before the relay is linked are not lost: they wait and reach the vault at the next collection.</li>
+          <li>Every step is one confirmation in your wallet; you can close this page and come back.</li>
         </ol>
       </section>
 
       <section className="launch-card">
         <h2>Settings</h2>
-        <label>{TICKER} token address
-          <input className="input" disabled={started} value={inputs.resonance} onChange={(e) => set({ resonance: e.target.value.trim() as Address })} placeholder="0x…" />
+        <h3>The token</h3>
+        <div className="row">
+          <label>Name
+            <input className="input" disabled={launched} value={inputs.tokenName} onChange={(e) => set({ tokenName: e.target.value })} />
+          </label>
+          <label>Symbol
+            <input className="input" disabled={launched} value={inputs.tokenSymbol} onChange={(e) => set({ tokenSymbol: e.target.value.toUpperCase() })} />
+          </label>
+        </div>
+        <label>Logo image URL (ipfs:// or https://, square PNG)
+          <input className="input" disabled={launched} value={inputs.image} onChange={(e) => set({ image: e.target.value.trim() })} placeholder="ipfs://…" />
         </label>
-        <button className="btn small" disabled={!isAddress(inputs.resonance) || busy === "check"} onClick={runCheck}>
-          {busy === "check" ? "Checking…" : "Check the token on Montra"}
-        </button>
-        {check && (
-          <div className={check.ok ? "ok-box" : "err-box"}>
-            {check.problems.map((p) => <p key={p}>✗ {p}</p>)}
-            {check.ok && <p>✓ {check.symbol} is a Montra token paired with HYPE; its fee stream goes to {short(check.recipient)}.</p>}
-            {check.notes.map((p) => <p key={p} className="small">{p}</p>)}
-          </div>
-        )}
+        <label>Description
+          <input className="input" disabled={launched} value={inputs.description} onChange={(e) => set({ description: e.target.value })} />
+        </label>
+        <div className="row">
+          <label>Website
+            <input className="input" disabled={launched} value={inputs.website} onChange={(e) => set({ website: e.target.value.trim() })} />
+          </label>
+          <label>X
+            <input className="input" disabled={launched} value={inputs.twitter} onChange={(e) => set({ twitter: e.target.value.trim() })} />
+          </label>
+          <label>Telegram
+            <input className="input" disabled={launched} value={inputs.telegram} onChange={(e) => set({ telegram: e.target.value.trim() })} />
+          </label>
+        </div>
+        <label>Your first buy in the launch transaction (S; 0 for none)
+          <input className="input" type="number" min={0} disabled={launched} value={inputs.devBuyS} onChange={(e) => set({ devBuyS: Number(e.target.value) })} />
+        </label>
+        <h3>The city</h3>
         <label>Ops wallet (receives the 15% ops share; a 2-of-3 Safe is recommended)
           <input className="input" disabled={started} value={inputs.ops} onChange={(e) => set({ ops: e.target.value.trim() as Address })} placeholder="0x…" />
         </label>
@@ -167,7 +174,7 @@ function Wizard() {
         <label>Timelock delay (hours): 48 for the real city; 1 for a test city, so you can try the last step the same day
           <input className="input" type="number" min={0} disabled={started} value={inputs.timelockHours} onChange={(e) => set({ timelockHours: Number(e.target.value) })} />
         </label>
-        <p className="muted small">Buys are converted to HYPE at today&apos;s price. Montra pools are small: one order is split across five tokens, so $150 means about $30 per token.</p>
+        <p className="muted small">Buys are converted to S at today&apos;s price. Sonic&apos;s pools are small (a few thousand dollars for most tokens): one order is split across five tokens, so keep the largest buy around $25 until the pools grow.</p>
         {inputProblems.length > 0 && !started && <p className="warn small">Missing: {inputProblems.join(", ")}.</p>}
       </section>
 
@@ -211,7 +218,7 @@ function Wizard() {
         <h2>Addresses</h2>
         <table className="table">
           <tbody>
-            {(["oracle", "adapter", "pricing", "nft", "timelock", "vault"] as const).map((k) =>
+            {(["relay", "resonance", "pool", "oracle", "adapter", "pricing", "nft", "timelock", "vault"] as const).map((k) =>
               s[k] ? (
                 <tr key={k}>
                   <td>{k}</td>
@@ -238,7 +245,7 @@ function Wizard() {
       <section className="launch-card">
         <h2>Start over</h2>
         <p className="muted small">Forget this browser&apos;s progress (contracts already deployed stay on chain).</p>
-        <button className="btn small ghost" onClick={() => { if (confirm("Forget the launch progress in this browser?")) { setS(freshLaunch(address ?? "")); setCheck(null); setVerify(null); } }}>Reset</button>
+        <button className="btn small ghost" onClick={() => { if (confirm("Forget the launch progress in this browser?")) { setS(freshLaunch(address ?? "")); setVerify(null); } }}>Reset</button>
       </section>
     </main>
   );

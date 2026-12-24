@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useAccount } from "wagmi";
 import { useConnectWallet } from "./WalletSheet";
-import { DISTRICTS, GAME, LIVE, MONTRA_URL, PRELAUNCH, TICKER } from "../lib/config";
+import { DISTRICTS, GAME, LIVE, LAUNCHPAD, PRELAUNCH, TICKER } from "../lib/config";
 import { useCity } from "../lib/store";
 
 export type GuideTab = "feed" | "build" | "mine" | "rank" | "treasury" | "paper" | "sindaco";
@@ -37,7 +37,7 @@ export default function Guide({ onTab }: { onTab: (t: GuideTab) => void }) {
       return {
         key: "soon",
         title: "Opening soon",
-        text: `${TICKER} launches on Montra soon. Then 3,000 homes open across ${DISTRICTS.map((d) => d.city).join(", ")}, and every trade feeds the colonies.`,
+        text: `${TICKER} launches on Bullshot soon. Then 3,000 towers open across ${DISTRICTS.map((d) => d.city).join(", ")}, and every trade feeds the districts.`,
         action: GAME.x ? { label: "Follow on X", href: GAME.x } : undefined,
       };
     }
@@ -45,7 +45,7 @@ export default function Guide({ onTab }: { onTab: (t: GuideTab) => void }) {
       return {
         key: "connect",
         title: "Your next move: connect",
-        text: `Connect your wallet on Elysium to build a ${GAME.building} and earn.`,
+        text: `Connect your wallet on Sonic to build a ${GAME.building} and earn.`,
         action: { label: "Connect wallet", connect: true },
       };
     }
@@ -58,14 +58,14 @@ export default function Guide({ onTab }: { onTab: (t: GuideTab) => void }) {
         return {
           key: "buy",
           title: `Your next move: get ${TICKER}`,
-          text: `A ${GAME.building} costs ${usd(quote.usd)} right now (about ${fmt(quote.tokens)} ${TICKER}). You hold ${fmt(city.resonanceBalance)}. Buy the rest on Montra, then come back.`,
-          action: { label: `Buy ${TICKER} on Montra`, href: `${MONTRA_URL}/token/${LIVE.resonance ?? c.resonance}` },
+          text: `A ${GAME.building} costs ${usd(quote.usd)} right now (about ${fmt(quote.tokens)} ${TICKER}). You hold ${fmt(city.resonanceBalance)}. Buy the rest on Bullshot, then come back.`,
+          action: { label: `Buy ${TICKER} on ${LAUNCHPAD.name}`, href: `${LAUNCHPAD.url}/tokens/${LIVE.resonance ?? c.resonance}` },
         };
       }
       return {
         key: "build",
         title: `Your next move: build a ${GAME.building}`,
-        text: `Pick a colony (${DISTRICTS.map((d) => d.city).join(", ")}). Each colony earns its own token, and every ${GAME.building} gets the same share of each supply run.`,
+        text: `Pick a district (${DISTRICTS.map((d) => d.city).join(", ")}). Each district earns its own token, and every ${GAME.building} gets the same share of each supply run.`,
         action: { label: "Build", tab: "build" },
       };
     }
@@ -81,8 +81,8 @@ export default function Guide({ onTab }: { onTab: (t: GuideTab) => void }) {
     const lead = Math.max(...city.newBuilds);
     return {
       key: `grow-${city.week}`,
-      title: "Your next move: win the Games",
-      text: `The colony with the most new ${GAME.buildings} this week wins the Games pool${lead > 0 ? "" : " (nobody has founded a home this week yet)"}. Friends can enter your ${GAME.building} number ${mine[0].id} as their inviter when they found theirs.`,
+      title: "Your next move: win the Race",
+      text: `The district with the most new ${GAME.buildings} this week wins the Race pool${lead > 0 ? "" : " (nobody has founded a home this week yet)"}. Friends can enter your ${GAME.building} number ${mine[0].id} as their inviter when they found theirs.`,
       action: { label: "See the race", tab: "rank" },
     };
   }, [city, isConnected, address]);

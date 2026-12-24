@@ -2,7 +2,7 @@
 
 import { ink } from "../lib/theme";
 import { useEffect, useMemo, useState } from "react";
-import { DISTRICTS, DistrictId, EARLY_BIRD_UNITS, EARLY_BIRD_USD, GAME, MONTRA_URL, PRELAUNCH, MAX_BUILDINGS, TICKER, TIERS, TOKENS, cityToken, levelForUsd, usdForNextLevel } from "../lib/config";
+import { DISTRICTS, DistrictId, EARLY_BIRD_UNITS, EARLY_BIRD_USD, GAME, LAUNCHPAD, PRELAUNCH, MAX_BUILDINGS, TICKER, TIERS, TOKENS, cityToken, levelForUsd, usdForNextLevel } from "../lib/config";
 import { formatCountdown } from "../lib/romeTime";
 import { approve, buildMine, claim, focus, getCity, quoteBuild, sendHideout, ui, useCity } from "../lib/store";
 import { isAddress } from "viem";
@@ -71,7 +71,7 @@ export function BuildTab() {
   const maxBurn = Math.ceil(q.tokens * 1.02);
   const testnet = city.mode === "testnet";
   const maxBurnWei = testnet && city.chain?.quote ? (city.chain.quote.tokensWei * 102n) / 100n : BigInt(maxBurn) * 10n ** 18n;
-  const unavailable = testnet ? (!city.chain ? "Loading the city from Elysium…" : city.chain.quoteError) : null;
+  const unavailable = testnet ? (!city.chain ? "Loading the city from Sonic…" : city.chain.quoteError) : null;
   const short = testnet && !!city.chain?.quote && city.chain.resonanceWei < city.chain.quote.tokensWei;
   const full = city.buildings.length >= MAX_BUILDINGS;
   const invNum = parseInt(inviter, 10);
@@ -81,12 +81,12 @@ export function BuildTab() {
     return (
       <div className="tab">
         <div className="success">
-          {district !== null && style !== null && <img className="success-art" alt={`Home No. ${done}`} src={paintingUrl({ id: done, colony: district, style, level: 1, invites: 0, earlyBird: !!city.chain?.isEarlyBird })} />}
-          <div className="big">Home No. {done} is founded</div>
-          <p>It earns its colony's token from every supply run from now on. Claim to make it grow a floor.</p>
+          {district !== null && style !== null && <img className="success-art" alt={`Tower No. ${done}`} src={paintingUrl({ id: done, colony: district, style, level: 1, invites: 0, earlyBird: !!city.chain?.isEarlyBird })} />}
+          <div className="big">Tower No. {done} is founded</div>
+          <p>It earns its district's token from every supply run from now on. Claim to make it grow a floor.</p>
           <div className="row">
-            <button className="btn" onClick={() => focus(done)}>Show on the ring</button>
-            <button className="btn ghost" onClick={() => { setDone(null); setDistrict(null); setStyle(null); setInviter(""); }}>Found another</button>
+            <button className="btn" onClick={() => focus(done)}>Show on the city</button>
+            <button className="btn ghost" onClick={() => { setDone(null); setDistrict(null); setStyle(null); setInviter(""); }}>Build another</button>
           </div>
         </div>
       </div>
@@ -97,7 +97,7 @@ export function BuildTab() {
     <div className="tab">
       <div className="price-card">
         <div>
-          <div className="muted">Next home</div>
+          <div className="muted">Next tower</div>
           <div className="big">No. {fmt(q.id)}</div>
         </div>
         <div>
@@ -118,7 +118,7 @@ export function BuildTab() {
       )}
       {testnet && !city.me && <p className="muted small">Connect your wallet to see your {TICKER} and build.</p>}
 
-      <h3><span className="step">1</span> Choose a colony</h3>
+      <h3><span className="step">1</span> Choose a district</h3>
       <div className="district-grid">
         {DISTRICTS.map((d) => (
           <button key={d.id} className={`district-btn ${district === d.id ? "on" : ""}`} style={{ ["--c" as string]: ink(d), ["--cl" as string]: d.light }} onClick={() => { setDistrict(d.id); setStyle(null); }}>
@@ -129,7 +129,7 @@ export function BuildTab() {
           </button>
         ))}
       </div>
-      <p className="muted small">Each colony earns one token: {DISTRICTS.map((d) => `${d.city} ${TOKENS[d.earns].token}`).join(", ")}. Every {GAME.building} gets the same value from each supply run, whatever its colony. Your colony also decides where your {GAME.building} stands and your team in the weekly Games.</p>
+      <p className="muted small">Each district earns one token: {DISTRICTS.map((d) => `${d.city} ${TOKENS[d.earns].token}`).join(", ")}. Every {GAME.building} gets the same value from each supply run, whatever its district. Your district also decides where your {GAME.building} stands and your team in the weekly Race.</p>
 
       {district !== null && (
         <>
@@ -149,10 +149,10 @@ export function BuildTab() {
         <>
           <h3><span className="step">3</span> Invited by <span className="muted small">(optional home number)</span></h3>
           <input className="input" inputMode="numeric" placeholder="e.g. 42" value={inviter} onChange={(e) => setInviter(e.target.value.replace(/\D/g, ""))} />
-          <p className="muted small">Invites are decorations only: gold lanterns on the inviter's home. Nobody earns from invites.</p>
-          {!invOk && <p className="warn small">That home doesn't exist yet.</p>}
+          <p className="muted small">Invites are decorations only: gold beacons on the inviter's tower. Nobody earns from invites.</p>
+          {!invOk && <p className="warn small">That tower doesn't exist yet.</p>}
 
-          <h3><span className="step">4</span> Found</h3>
+          <h3><span className="step">4</span> Build</h3>
           <div className="row">
             <button className="btn" disabled={city.approved || !!pending} onClick={() => run("approve", approve)}>
               {city.approved ? "Approved" : pending === "approve" ? "Confirm in wallet…" : `Approve ${TICKER}`}
@@ -164,12 +164,12 @@ export function BuildTab() {
                 setTimeout(() => focus(id), 600);
               }
             })}>
-              {pending === "build" ? "Founding…" : `Found (max ${fmt(maxBurn)})`}
+              {pending === "build" ? "Building…" : `Build (max ${fmt(maxBurn)})`}
             </button>
           </div>
           <p className="muted small">Approve once. Founding reverts if the burn would be above your max (quote + 2%). Tokens go to the burn address.</p>
           {unavailable && <p className="warn small">{unavailable}</p>}
-          {short && <p className="warn small">Not enough {TICKER} in your wallet for this home. Buy some on <a href={MONTRA_URL} target="_blank" rel="noreferrer">Montra</a> first.</p>}
+          {short && <p className="warn small">Not enough {TICKER} in your wallet for this {GAME.building}. Buy some on <a href={LAUNCHPAD.url} target="_blank" rel="noreferrer">{LAUNCHPAD.name}</a> first.</p>}
           <TxError error={error} />
         </>
       )}
@@ -192,7 +192,7 @@ export function MyPalazzoTab() {
   if (mine.length === 0) {
     return (
       <div className="tab">
-        <p>You don&apos;t own a {GAME.building} yet. Open <b>Found</b> to raise one on the ring.</p>
+        <p>You don&apos;t own a {GAME.building} yet. Open <b>Build</b> to raise one on the city.</p>
       </div>
     );
   }
@@ -200,7 +200,7 @@ export function MyPalazzoTab() {
     <div className="tab">
       <div className="price-card">
         <div>
-          <div className="muted">Homes</div>
+          <div className="muted">Towers</div>
           <div className="big">{mine.length}</div>
         </div>
         <div>
@@ -300,8 +300,8 @@ export function RankingsTab() {
   const inviters = useMemo(() => [...city.buildings].filter((b) => b.invites > 0).sort((a, b) => b.invites - a.invites).slice(0, 5), [city.buildings]);
   return (
     <div className="tab">
-      <h3>The Games · this week</h3>
-      <p className="muted small">The colony with the most new {GAME.buildings} wins this week&apos;s 15% Games pool (bought in that colony&apos;s token), shared by all its {GAME.buildings}. Ends in {formatCountdown(city.weekEnd - now)}, {romeTime(city.weekEnd)} Rome time.</p>
+      <h3>The Race · this week</h3>
+      <p className="muted small">The district with the most new {GAME.buildings} wins this week&apos;s 15% Race pool (bought in that district&apos;s token), shared by all its {GAME.buildings}. Ends in {formatCountdown(city.weekEnd - now)}, {romeTime(city.weekEnd)} Rome time.</p>
       <div className="votes">
         {DISTRICTS.map((d) => (
           <div key={d.id} className="vote-row" style={{ ["--c" as string]: ink(d) }}>
@@ -354,17 +354,14 @@ export function TreasuryTab() {
       {onChain && (
         <div className="ok-box">
           <p className="small">
-            The keeper does this every 10 minutes, but anyone can push the ring along: claim the trading fees Montra
-            holds for the vault, claim the HYPE its tokens pay their holders, or start a buy (the vault&apos;s rules
-            still decide size, timing and price).
+            The keeper does this every 10 minutes, but anyone can push the city along: collect the trading fees
+            {LAUNCHPAD.name} holds for the vault, or start a buy (the vault&apos;s rules still decide size, timing and price).
           </p>
           <div className="row">
             <button className="btn small" disabled={!!pending} onClick={() => run("collect", async () => { await testActions.collectFees(); setMsg("Fees collected into the vault."); })}>
               {pending === "collect" ? "…" : "Collect fees"}
             </button>
-            <button className="btn small" disabled={!!pending} onClick={() => run("rewards", async () => { await testActions.claimHolderRewards(); setMsg("Holder rewards claimed into the vault."); })}>
-              {pending === "rewards" ? "…" : "Claim holder rewards"}
-            </button>
+            
             <button className="btn small" disabled={!!pending} onClick={() => run("buy", async () => setMsg(await testActions.requestBuy()))}>
               {pending === "buy" ? "…" : "Buy now"}
             </button>
@@ -374,29 +371,29 @@ export function TreasuryTab() {
         </div>
       )}
       <div className="stat-grid">
-        <div><span className="muted">Tax collected</span><b>{fmt(city.totalTax, 2)} HYPE</b></div>
+        <div><span className="muted">Tax collected</span><b>{fmt(city.totalTax, 2)} S</b></div>
         <div><span className="muted">Supply runs</span><b>{fmt(city.totalPurchases)}</b></div>
-        <div><span className="muted">Bought for homes</span><b>{usd(city.totalBoughtUsd)}</b></div>
-        <div><span className="muted">Paid to ops</span><b>{fmt(city.opsPaid, 2)} HYPE</b></div>
+        <div><span className="muted">Bought for towers</span><b>{usd(city.totalBoughtUsd)}</b></div>
+        <div><span className="muted">Paid to ops</span><b>{fmt(city.opsPaid, 2)} S</b></div>
       </div>
       <h3>Where the tax goes</h3>
       <div className="split">
-        <i style={{ flex: 70, background: "var(--split-a)" }}>70% homes</i>
-        <i style={{ flex: 15, background: "var(--split-b)" }}>15% Games</i>
+        <i style={{ flex: 70, background: "var(--split-a)" }}>70% towers</i>
+        <i style={{ flex: 15, background: "var(--split-b)" }}>15% Race</i>
         <i style={{ flex: 15, background: "var(--split-c)" }}>15% ops</i>
       </div>
-      <p className="muted small">{TICKER} trades on Montra, paired with HYPE. The creator side of its pool&apos;s fee is paid to the vault in HYPE. 70% buys each colony&apos;s token for its homes and 15% the Games winner&apos;s; 15% stays in HYPE for operations (2-of-3 multisig). Tokens that pay their holders send the vault HYPE too, which becomes more tax.</p>
+      <p className="muted small">{TICKER} trades on {LAUNCHPAD.name}, paired with wS. The creator&apos;s 0.6% of every trade is paid to the vault (wS unwrapped to S; the {TICKER} part is burned). 70% buys each district&apos;s token for its {GAME.buildings} and 15% the Race winner&apos;s; 15% stays in S for operations (2-of-3 multisig).</p>
       <h3>Waiting to buy</h3>
       <div className="stat-grid">
-        <div><span className="muted">Homes</span><b>{fmt(city.residentsFunds, 3)} HYPE</b></div>
-        <div><span className="muted">Games pool</span><b>{fmt(city.streetFunds, 3)} HYPE</b></div>
-        <div><span className="muted">Ops</span><b>{fmt(city.opsFunds, 3)} HYPE</b></div>
+        <div><span className="muted">Towers</span><b>{fmt(city.residentsFunds, 3)} S</b></div>
+        <div><span className="muted">Race pool</span><b>{fmt(city.streetFunds, 3)} S</b></div>
+        <div><span className="muted">Ops</span><b>{fmt(city.opsFunds, 3)} S</b></div>
       </div>
       <h3>Buy rules</h3>
       <ul className="rules">
-        <li>Buys once enough HYPE is waiting (a minimum order), capped per order so each buy stays small next to the tokens&apos; pools. Each order buys all five tokens, split by how many {GAME.buildings} each colony has.</li>
+        <li>Buys once enough S is waiting (a minimum order), capped per order so each buy stays small next to the tokens&apos; pools. Each order buys all five tokens, split by how many {GAME.buildings} each district has.</li>
         <li>One order at a time, at least <b>10 minutes</b> apart; the keeper checks every 10 minutes.</li>
-        <li>Each swap is checked against the pool&apos;s average price on Montra. More than <b>4%</b> off: the order is rejected, the HYPE stays, buying pauses <b>6 hours</b>.</li>
+        <li>Each swap is checked against the pool&apos;s 30-minute average price. More than <b>4%</b> off: the order is rejected, the S stays, buying pauses <b>6 hours</b>.</li>
         <li>Nothing bought for 24h: the keeper rests. <b>Anyone</b> can restart it with requestBuy().</li>
       </ul>
       <h3>Holdings</h3>
@@ -418,7 +415,7 @@ export function TreasuryTab() {
             <tr key={i}>
               <td className="muted small">{Math.max(1, Math.round((now - p.at) / 60))} min ago</td>
               <td>{TOKENS[p.token].token}</td>
-              <td className="num">{fmt(p.amount, 3)} HYPE</td>
+              <td className="num">{fmt(p.amount, 3)} S</td>
               <td className="num muted">{usd(p.usd)}</td>
             </tr>
           ))}
@@ -433,7 +430,7 @@ export function TreasuryTab() {
   );
 }
 
-// ─────────── Akropolis ───────────
+// ─────────── The Core ───────────
 
 export function SindacoTab() {
   const city = useCity();
@@ -442,15 +439,15 @@ export function SindacoTab() {
       <div className="sindaco-hero">
         <Rosette size={72} />
         <div>
-          <div className="big">The Akropolis</div>
-          <div className="muted">The Archon&apos;s Hall at the heart of the ring · home No. 0</div>
+          <div className="big">The the Core</div>
+          <div className="muted">The tower at the centre of every ring road · No. 0</div>
         </div>
       </div>
-      <p>Welcome to {GAME.name}. The Archon&apos;s Hall crowns the Akropolis, and every colony grows outward from its landmark: Heliopolis&apos;s solar monument, Astropolis&apos;s observatory, Neapolis&apos;s theatre, Kallipolis&apos;s glasshouse and Thalassa&apos;s lake temple.</p>
+      <p>Welcome to {GAME.name}. The Core stands at the centre of the city, and every district grows outward along the city roads from its beacon: {DISTRICTS.map((d) => `${d.city}'s ${d.landmark.toLowerCase()}`).join(", ")}.</p>
       <ul className="rules">
-        <li>Home No. 0 is minted at launch. It earns <b>no</b> rewards.</li>
+        <li>Tower No. 0 is minted at launch. It earns <b>no</b> rewards.</li>
         <li>The team runs the keeper and receives only the 15% ops share. It cannot touch the vault.</li>
-        <li>{fmt(city.buildings.length)} of {fmt(MAX_BUILDINGS)} {GAME.buildings} founded. When the ring is full, founding closes forever.</li>
+        <li>{fmt(city.buildings.length)} of {fmt(MAX_BUILDINGS)} {GAME.buildings} founded. When the city is full, founding closes forever.</li>
       </ul>
       <h3>Prices</h3>
       <table className="table">
@@ -464,7 +461,7 @@ export function SindacoTab() {
       <h3>Links</h3>
       <ul className="rules">
         <li>X / Telegram: announced at launch.</li>
-        <li>Contracts are open source; their ABIs are published at launch (Elysium explorers cannot verify contracts yet).</li>
+        <li>Contracts are open source; their ABIs are published at launch (and verified on SonicScan).</li>
       </ul>
       <p className="muted small">{GAME.name} is an experimental game. Reward tokens can lose value. Contracts are not audited. Nothing here is financial advice.</p>
     </div>

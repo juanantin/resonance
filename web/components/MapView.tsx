@@ -68,13 +68,13 @@ export default function MapView() {
       const when = ago ? ` · ${ago}` : "";
       if (e.type === "bought") {
         const on = DISTRICTS.filter((d) => cityToken(d) === e.token).map((d) => d.city).join(" and ");
-        return { kicker: `A supply ship has docked${when}`, big: `${Math.round(e.tokens).toLocaleString()} ${TOKENS[e.token].token}`, sub: e.buildings === 1 ? `for the one home of ${on}` : `shared by the ${e.buildings.toLocaleString()} homes of ${on}`, color: ink(TOKENS[e.token]) };
+        return { kicker: `A supply run landed${when}`, big: `${Math.round(e.tokens).toLocaleString()} ${TOKENS[e.token].token}`, sub: e.buildings === 1 ? `for the one tower of ${on}` : `shared by the ${e.buildings.toLocaleString()} towers of ${on}`, color: ink(TOKENS[e.token]) };
       }
       // Live ring: every new home and level-up is proclaimed (the preview keeps its own pace).
       if (!live) return null;
       if (e.type === "built") {
         const D = DISTRICTS[e.building.district];
-        return { kicker: `A home is founded${when}`, big: `No. ${e.building.id}, ${D.city}`, sub: `a ${D.styles[e.building.style].toLowerCase()} near the ${D.landmark.toLowerCase()}`, color: D.colour };
+        return { kicker: `A tower is built${when}`, big: `No. ${e.building.id}, ${D.city}`, sub: `a ${D.styles[e.building.style].toLowerCase()} near the ${D.landmark.toLowerCase()}`, color: D.colour };
       }
       if (e.type === "levelUp") {
         const D = DISTRICTS[e.building.district];
@@ -88,11 +88,11 @@ export default function MapView() {
         const cols = DISTRICTS.filter((d) => cityToken(d) === e.token).map((d) => d.id);
         scene.celebrate(cols);
         const per = e.buildings > 0 ? e.tokens / e.buildings : e.tokens;
-        cols.forEach((c) => scene.inscribe({ colony: c }, `+${fmtTokens(Math.round(e.tokens))} ${TOKENS[e.token].token}`, `${fmtTokens(per)} for each home`, ink(TOKENS[e.token])));
+        cols.forEach((c) => scene.inscribe({ colony: c }, `+${fmtTokens(Math.round(e.tokens))} ${TOKENS[e.token].token}`, `${fmtTokens(per)} for each tower`, ink(TOKENS[e.token])));
       }
-      if (e.type === "built") scene.inscribe({ home: e.building.id }, `No. ${e.building.id}`, "founded", DISTRICTS[e.building.district].colour);
+      if (e.type === "built") scene.inscribe({ home: e.building.id }, `No. ${e.building.id}`, "built", DISTRICTS[e.building.district].colour);
       if (e.type === "levelUp") scene.inscribe({ home: e.building.id }, `Level ${e.from + 1}`, `No. ${e.building.id}`, "#e6d3a6");
-      if (e.type === "invited") { scene.burstAt(e.building.id); scene.inscribe({ home: e.building.id }, "A lantern lit", `No. ${e.building.id}`, "#e6d3a6"); }
+      if (e.type === "invited") { scene.burstAt(e.building.id); scene.inscribe({ home: e.building.id }, "A beacon lit", `No. ${e.building.id}`, "#e6d3a6"); }
       // Someone just arrived: recent real history is read out, one proclamation after another.
       if (e.type === "history") {
         for (const h of e.events.slice(-4)) {
@@ -122,15 +122,15 @@ export default function MapView() {
     sceneRef.current?.setTheme(theme);
   }, [theme]);
 
-  // Share links: ?home=12 flies to home No. 12 and opens its folio; ?colony=thalassa opens a colony.
+  // Share links: ?tower=12 flies to tower No. 12 and opens its card; ?district=echo opens a district.
   const deepLinked = useRef(false);
   useEffect(() => {
     if (!ready || deepLinked.current) return;
     const q = new URLSearchParams(window.location.search);
     // A link into the real (or a test) ring waits for that ring, not the sample data shown first.
     if ((LIVE.vault || q.get("city")) && city.mode !== "testnet") return;
-    const want = Number(q.get("home") ?? q.get("palazzo"));
-    const col = q.get("colony");
+    const want = Number(q.get("tower") ?? q.get("palazzo"));
+    const col = q.get("district");
     if (col !== null && !want) {
       deepLinked.current = true;
       const i = DISTRICTS.findIndex((d) => d.city.toLowerCase() === col.toLowerCase());
@@ -179,8 +179,8 @@ export default function MapView() {
 
   useEffect(() => {
     const ring = () => { setSelected(null); setColony(null); sceneRef.current?.select(null); sceneRef.current?.flyHome(); };
-    window.addEventListener("resonance:ring", ring);
-    return () => window.removeEventListener("resonance:ring", ring);
+    window.addEventListener("resonance:city", ring);
+    return () => window.removeEventListener("resonance:city", ring);
   }, []);
 
   const sel = selected ? city.buildings[selected - 1] : null;
@@ -200,7 +200,7 @@ export default function MapView() {
       <div className="dof" aria-hidden />
       <div className="map-overlay">
         <div ref={(el) => { labels.current[0] = el; }} className="place-label main" onClick={closeAll}>
-          <span className="pl-name">Akropolis</span>
+          <span className="pl-name">The Core</span>
           <span className="pl-line" />
         </div>
         {DISTRICTS.map((D, i) => (
@@ -211,7 +211,7 @@ export default function MapView() {
             style={{ ["--c" as string]: D.colour, ["--t" as string]: ink(TOKENS[cityToken(D)]) }}
             onClick={() => { setColony(i); setSelected(null); sceneRef.current?.select(null); sceneRef.current?.flyToColony(i); }}
           >
-            {leader === D.id && <span className="pl-lead">Leads the Games</span>}
+            {leader === D.id && <span className="pl-lead">Leads the Race</span>}
             <span className="pl-name">{D.city}</span>
             <span className="pl-sub">{(city.districtCount[D.id] ?? 0).toLocaleString()} {GAME.buildings} · {TOKENS[cityToken(D)].token}</span>
             <span className="pl-line" />
@@ -219,7 +219,7 @@ export default function MapView() {
         ))}
       </div>
       <div ref={inscriptions} className="inscriptions" aria-hidden />
-      {!ready && !noGL && <div className="map-loading">Raising the ring</div>}
+      {!ready && !noGL && <div className="map-loading">Raising the city</div>}
       {noGL && <div className="map-loading">This device can&apos;t draw the ring in 3D. Everything else works from the menu.</div>}
       {procl && (
         <div key={procl.key} className="notice glass" style={{ ["--c" as string]: procl.color }} onAnimationEnd={(e) => { if (e.animationName === "procl") next(); }} aria-live="polite">
@@ -233,7 +233,7 @@ export default function MapView() {
       )}
       {col && !sel && (
         <article className="card glass" style={{ ["--c" as string]: col.colour }}>
-          <div className="card-kicker">Colony · {col.landmark}<button className="close" onClick={closeAll} aria-label="Close"><Icon name="close" size={18} /></button></div>
+          <div className="card-kicker">District · {col.landmark}<button className="close" onClick={closeAll} aria-label="Close"><Icon name="close" size={18} /></button></div>
           <div className="card-title">
             <img className="card-thumb" alt="" src={paintingUrl({ id: 1, colony: col.id, style: 2, level: 3 })} />
             <h2>{col.city}</h2>
@@ -241,13 +241,13 @@ export default function MapView() {
           <p className="card-sub">{col.role}.</p>
           <span className="earns"><i className="tokdot" style={{ ["--t" as string]: ink(TOKENS[cityToken(col)]) }} />Earns {TOKENS[cityToken(col)].token}</span>
           <dl className="card-rows">
-            <div><dt>Homes</dt><dd>{(city.districtCount[col.id] ?? 0).toLocaleString()}</dd></div>
+            <div><dt>Towers</dt><dd>{(city.districtCount[col.id] ?? 0).toLocaleString()}</dd></div>
             <div><dt>New this week</dt><dd>+{city.newBuilds[col.id] ?? 0}</dd></div>
-            <div><dt>The Games</dt><dd>{leader === col.id ? "Leading" : "Racing"}</dd></div>
+            <div><dt>The Race</dt><dd>{leader === col.id ? "Leading" : "Racing"}</dd></div>
             <div><dt>Token</dt><dd>{TOKENS[cityToken(col)].token}</dd></div>
           </dl>
           <button className="card-btn" onClick={() => window.dispatchEvent(new CustomEvent("resonance:found", { detail: col.id }))}>
-            <Icon name="plus" size={18} /> Found a Home Here
+            <Icon name="plus" size={18} /> Build a Tower Here
           </button>
         </article>
       )}
@@ -255,8 +255,8 @@ export default function MapView() {
         <article className="card glass" style={{ ["--c" as string]: d.colour }}>
           <div className="card-kicker">{d.city} · {d.styles[sel.style]}{sel.earlyBird ? " · Early bird" : ""}<button className="close" onClick={() => { setSelected(null); sceneRef.current?.select(null); }} aria-label="Close"><Icon name="close" size={18} /></button></div>
           <div className="card-title">
-            <img className="card-thumb" alt={`Home No. ${sel.id}`} src={paintingUrl({ id: sel.id, colony: sel.district, style: sel.style, level: levelForUsd(sel.claimedUsd), invites: sel.invites, earlyBird: sel.earlyBird })} />
-            <h2>Home No. {sel.id}</h2>
+            <img className="card-thumb" alt={`Tower No. ${sel.id}`} src={paintingUrl({ id: sel.id, colony: sel.district, style: sel.style, level: levelForUsd(sel.claimedUsd), invites: sel.invites, earlyBird: sel.earlyBird })} />
+            <h2>Tower No. {sel.id}</h2>
           </div>
           <span className="earns"><i className="tokdot" style={{ ["--t" as string]: ink(TOKENS[cityToken(d)]) }} />Earns {TOKENS[cityToken(d)].token}</span>
           <dl className="card-rows">
@@ -272,10 +272,10 @@ export default function MapView() {
             <div><dt>Owner</dt><dd>{sel.owner === city.me ? "You" : sel.owner.length > 20 ? `${sel.owner.slice(0, 6)}…${sel.owner.slice(-4)}` : sel.owner}</dd></div>
           </dl>
           {sel.owner === city.me ? (
-            <button className="card-btn" onClick={() => window.dispatchEvent(new Event("resonance:mine"))}><Icon name="gear" size={18} /> Manage Home</button>
+            <button className="card-btn" onClick={() => window.dispatchEvent(new Event("resonance:mine"))}><Icon name="gear" size={18} /> Manage Tower</button>
           ) : (
-            <button className="card-btn" onClick={() => { navigator.clipboard?.writeText(`${location.origin}${location.pathname}?home=${sel.id}`).catch(() => {}); setCopiedLink(true); setTimeout(() => setCopiedLink(false), 1400); }}>
-              <Icon name="share" size={18} /> {copiedLink ? "Link copied" : "Share this Home"}
+            <button className="card-btn" onClick={() => { navigator.clipboard?.writeText(`${location.origin}${location.pathname}?tower=${sel.id}`).catch(() => {}); setCopiedLink(true); setTimeout(() => setCopiedLink(false), 1400); }}>
+              <Icon name="share" size={18} /> {copiedLink ? "Link copied" : "Share this Tower"}
             </button>
           )}
         </article>

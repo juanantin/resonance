@@ -74,7 +74,7 @@ export default function WalletButton() {
                 </p>
               )}
               <p>
-                Building and claiming open when <b>{TICKER}</b> launches on <b>Montra</b>, on the Elysium
+                Building and claiming open when <b>{TICKER}</b> launches on <b>Bullshot</b>, on the Sonic
                 chain. Until then there is nothing to connect a wallet to.
               </p>
               <button className="btn primary wide" onClick={() => setNotice(false)}>{PRELAUNCH ? "Explore the map" : "Explore the preview"}</button>

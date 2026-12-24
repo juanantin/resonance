@@ -1,9 +1,9 @@
-// Test mode: reads a deployed test city from Elysium into the store, and sends the
+// Test mode: reads a deployed test city from Sonic into the store, and sends the
 // player's transactions through their own wallet. No keys ever touch this code.
 
 import { formatEther, formatUnits, parseEventLogs, type Address } from "viem";
 import { getWalletClient, switchChain } from "@wagmi/core";
-import { nftAbi, pricingAbi, testAdapterAbi, testHookAbi, testOracleAbi, testTokenAbi, vaultAbi } from "./abis";
+import { nftAbi, pricingAbi, testAdapterAbi, testCollectorAbi, testOracleAbi, testTokenAbi, vaultAbi } from "./abis";
 import { CHAIN, publicClient, wagmiConfig } from "./wagmi";
 import { DISTRICTS, LIVE, REHEARSAL, TOKENS, cityToken, levelForUsd, type DistrictId, type TokenId } from "./config";
 import { announce, getCity, registerChain, setChainState, type Building, type ChainInfo, type CityEvent, type Purchase } from "./store";
@@ -15,23 +15,22 @@ export interface CityAddresses {
   vault: Address;
   nft: Address;
   pricing: Address;
-  elysion: Address;
+  resonance: Address;
   oracle: Address;
   adapter: Address;
   tokens: Address[];
   districts: number;
-  /** The income asset: address(0) for native HYPE (mainnet), a test token in the test kit. */
+  /** The income asset: address(0) for native S (mainnet), a test token in the test kit. */
   income: Address;
-  /** Montra LaunchHook holding $ELYSION's creator-side fees (the test kit's stand-in in tests). */
-  hook: Address;
-  poolId: `0x${string}`;
+  /** Where the vault collects $RESONANCE's creator fees: the Bullshot relay (the test kit's stand-in in tests). */
+  collector: Address;
 }
 
 const ZERO = "0x0000000000000000000000000000000000000000";
 
 // ─────────── where the test city lives ───────────
 
-const KEY = "elysion.testCity";
+const KEY = "resonance.testCity";
 
 /** True when the loaded city is the real, launched one. */
 export function isLiveCity(vault: string | null | undefined) {
@@ -75,32 +74,30 @@ export async function resolveAddresses(vault: Address): Promise<CityAddresses> {
     publicClient.readContract({ ...v, functionName: "tokenCount" }),
     publicClient.readContract({ ...v, functionName: "districts" }),
   ])).map(Number);
-  const [nft, oracle, income, hook, poolId, adapter, ...tokens] = await Promise.all([
+  const [nft, oracle, income, collector, adapter, ...tokens] = await Promise.all([
     publicClient.readContract({ ...v, functionName: "nft" }),
     publicClient.readContract({ ...v, functionName: "oracle" }),
     publicClient.readContract({ ...v, functionName: "income" }),
-    publicClient.readContract({ ...v, functionName: "hook" }),
-    publicClient.readContract({ ...v, functionName: "poolId" }),
+    publicClient.readContract({ ...v, functionName: "collector" }),
     publicClient.readContract({ ...v, functionName: "adapters", args: [0n] }),
     ...Array.from({ length: n0 }, (_, i) => publicClient.readContract({ ...v, functionName: "tokens", args: [BigInt(i)] })),
   ]);
   const n = { address: nft as Address, abi: nftAbi } as const;
-  const [pricing, elysion] = await Promise.all([
+  const [pricing, resonance] = await Promise.all([
     publicClient.readContract({ ...n, functionName: "pricing" }),
-    publicClient.readContract({ ...n, functionName: "elysion" }),
+    publicClient.readContract({ ...n, functionName: "resonance" }),
   ]);
   return {
     vault,
     nft: nft as Address,
     pricing: pricing as Address,
-    elysion: elysion as Address,
+    resonance: resonance as Address,
     oracle: oracle as Address,
     adapter: adapter as Address,
     tokens: tokens as Address[],
     districts: cities,
     income: income as Address,
-    hook: hook as Address,
-    poolId: poolId as `0x${string}`,
+    collector: collector as Address,
   };
 }
 
@@ -113,9 +110,9 @@ async function readCity(a: CityAddresses, me: Address | null) {
   const v = { address: a.vault, abi: vaultAbi } as const;
   const n = { address: a.nft, abi: nftAbi } as const;
   const p = { address: a.pricing, abi: pricingAbi } as const;
-  // The real oracle and the test kit's share the IElysionOracle reads used here.
+  // The real oracle and the test kit's share the IResonanceOracle reads used here.
   const o = { address: a.oracle, abi: testOracleAbi } as const;
-  const c = { address: a.elysion, abi: testTokenAbi } as const;
+  const c = { address: a.resonance, abi: testTokenAbi } as const;
   const rv = <T>(fn: string, args: unknown[] = []) =>
     publicClient.readContract({ ...v, functionName: fn as never, args: args as never }) as Promise<T>;
 
@@ -148,7 +145,7 @@ async function readCity(a: CityAddresses, me: Address | null) {
   const wave2 = Promise.all([
     rv<readonly bigint[]>("newBuildsOf", [week]),
     publicClient.readContract({ ...o, functionName: "incomeUsd" }),
-    publicClient.readContract({ ...o, functionName: "elysionUsdSpot" }),
+    publicClient.readContract({ ...o, functionName: "resonanceUsdSpot" }),
     publicClient.readContract({ ...p, functionName: "isEarlyBird" }),
     // Only the test oracle has an owner (the real one has none).
     publicClient.readContract({ address: a.oracle, abi: testOracleAbi, functionName: "owner" }).catch(() => "0x0000000000000000000000000000000000000000"),
@@ -190,7 +187,7 @@ async function readCity(a: CityAddresses, me: Address | null) {
     ),
   );
   // Recent purchases from events (public nodes limit how far back logs can go).
-  // Elysium makes ~4 blocks a second: look back ~1 day, or ~40 min if the node refuses a wide range.
+  // Sonic makes ~1-2 blocks a second: look back ~2 days, or a few hours if the node refuses a wide range.
   const buysSince = (span: bigint) =>
     publicClient.getContractEvents({ address: a.vault, abi: vaultAbi, eventName: "Bought", fromBlock: block.number > span ? block.number - span : 0n });
   const logsP = buysSince(330_000n)
@@ -243,7 +240,7 @@ async function readCity(a: CityAddresses, me: Address | null) {
     gasBalance: num(gasBalance),
     vaultIncome: num(vaultIncome),
     allowance,
-    elysionWei: capWei,
+    resonanceWei: capWei,
     quote,
     quoteError,
     isEarlyBird: isEB as boolean,
@@ -278,10 +275,10 @@ async function readCity(a: CityAddresses, me: Address | null) {
     opsPaid: 0,
     holdings: holdings.map((h) => num(h)),
     incomeUsd: num(incomeUsd as bigint),
-    elysionUsd: num(capUsd as bigint),
+    resonanceUsd: num(capUsd as bigint),
     tokenUsd: tokenUsd.map((t) => num(t)),
     approved: quote ? allowance >= maxBurn && allowance > 0n : allowance > 0n,
-    elysionBalance: num(capWei),
+    resonanceBalance: num(capWei),
     live: false,
   };
 }
@@ -352,7 +349,7 @@ export async function refresh() {
     announceChanges(before, next);
   } catch (e) {
     lastError = (e as Error).message?.split("\n")[0] ?? String(e);
-    console.warn("Elysion: could not read the city", e);
+    console.warn("Resonance: could not read the city", e);
   }
 }
 
@@ -377,7 +374,7 @@ export async function connectCity(vault: Address | null, me: Address | null) {
         break;
       } catch (e) {
         lastError = (e as Error).message?.split("\n")[0] ?? String(e);
-        console.warn("Elysion: could not reach the city, retrying", e);
+        console.warn("Resonance: could not reach the city, retrying", e);
         await new Promise((r) => setTimeout(r, 8000));
       }
     }
@@ -417,37 +414,35 @@ function need(): CityAddresses {
 }
 
 export const testActions = {
-  faucet: () => send({ address: need().elysion, abi: testTokenAbi, functionName: "faucet" } as never),
-  /** Stand-in for $ELYSION trading on Montra: books creator fees (test HYPE) for the vault in the test hook. */
+  faucet: () => send({ address: need().resonance, abi: testTokenAbi, functionName: "faucet" } as never),
+  /** Stand-in for $RESONANCE trading on Bullshot: books creator fees (test S) for the vault in the test collector. */
   simulateTrading: (fees: bigint) =>
-    send({ address: need().hook, abi: testHookAbi, functionName: "simulateTrading", args: [need().poolId, need().vault, fees] } as never),
-  /** Claims the creator fees from the hook into the vault (anyone can; the keeper does it hourly). */
+    send({ address: need().collector, abi: testCollectorAbi, functionName: "simulateTrading", args: [need().resonance, need().vault, fees] } as never),
+  /** Collects the creator fees into the vault (anyone can; the keeper does it every run). */
   collectFees: () => send({ address: need().vault, abi: vaultAbi, functionName: "collectCreatorFees" } as never),
-  /** Claims the HYPE that reward tokens paying their holders owe the vault (it becomes city tax). */
-  claimHolderRewards: () => send({ address: need().vault, abi: vaultAbi, functionName: "claimHolderRewards" } as never),
   async requestBuy() {
     // Wallets under-estimate gas for these swaps (VICE's lesson), and the vault refuses a call
     // that can't cover its fixed 4M buy budget: send a generous limit.
     const r = await send({ address: need().vault, abi: vaultAbi, functionName: "requestBuy", gas: 6_000_000n } as never);
     const logs = parseEventLogs({ abi: vaultAbi, logs: r.logs });
     const names = logs.map((l) => l.eventName);
-    if (names.includes("Bought")) return "Bought! Each city's token was added to its palazzi.";
+    if (names.includes("Bought")) return "Bought! Each district's token was added to its towers.";
     if (names.includes("BuyRejected")) return "Rejected: the fill was more than 4% off the reference. Buying is paused for 6 hours.";
     const skip = logs.find((l) => l.eventName === "BuySkipped") as { args: { reason: number } } | undefined;
-    return ["", "Skipped: buying is paused.", "Skipped: wait 10 minutes between orders.", "Skipped: not enough HYPE waiting yet."][skip?.args.reason ?? 0] || "Done.";
+    return ["", "Skipped: buying is paused.", "Skipped: wait 10 minutes between orders.", "Skipped: not enough S waiting yet."][skip?.args.reason ?? 0] || "Done.";
   },
   settle: () => send({ address: need().vault, abi: vaultAbi, functionName: "settle" } as never),
   payOps: () => send({ address: need().vault, abi: vaultAbi, functionName: "payOps" } as never),
-  setElysionPrice: (usd: number) => {
+  setResonancePrice: (usd: number) => {
     const v = BigInt(Math.round(usd * 1e12)) * 10n ** 6n;
-    return send({ address: need().oracle, abi: testOracleAbi, functionName: "setElysion", args: [v, v] } as never);
+    return send({ address: need().oracle, abi: testOracleAbi, functionName: "setResonance", args: [v, v] } as never);
   },
   setQuality: (bps: number) => send({ address: need().adapter, abi: testAdapterAbi, functionName: "setQuality", args: [BigInt(bps)] } as never),
 };
 
 registerChain({
   approve: async () => {
-    await send({ address: need().elysion, abi: testTokenAbi, functionName: "approve", args: [need().nft, MAX] } as never);
+    await send({ address: need().resonance, abi: testTokenAbi, functionName: "approve", args: [need().nft, MAX] } as never);
   },
   build: async (district, style, inviter, maxTokensWei) => {
     const r = await send({ address: need().nft, abi: nftAbi, functionName: "mint", args: [district, style, BigInt(inviter), maxTokensWei] } as never);
@@ -466,7 +461,7 @@ registerChain({
 export function describeError(e: unknown): string {
   const m = String((e as { shortMessage?: string }).shortMessage ?? (e as Error).message ?? e);
   if (/User rejected|denied/i.test(m)) return "You cancelled the transaction in your wallet.";
-  if (/insufficient funds/i.test(m)) return "Not enough HYPE in your wallet for gas. Bridge a little HYPE to Elysium (montramarkets.xyz/bridge).";
+  if (/insufficient funds/i.test(m)) return "Not enough S in your wallet for gas.";
   const custom = m.match(/reverted with the following reason:\s*(.+)/) ?? m.match(/error:\s*([A-Za-z]+\(.*?\))/);
   return custom ? custom[1] : m.split("\n")[0];
 }

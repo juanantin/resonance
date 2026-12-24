@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 
 export type Theme = "dark" | "light";
 
-const KEY = "elysion.theme";
+const KEY = "resonance.theme";
 const listeners = new Set<() => void>();
 
 function read(): Theme {
@@ -14,15 +14,15 @@ function read(): Theme {
   } catch {
     /* storage blocked */
   }
-  return "light";
+  return "dark";
 }
 
-let current: Theme = typeof window === "undefined" ? "light" : read();
+let current: Theme = typeof window === "undefined" ? "dark" : read();
 
 function apply(t: Theme) {
   if (typeof document === "undefined") return;
   document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#14252d" : "#0b1219");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#1a2238" : "#05070d");
 }
 
 if (typeof window !== "undefined") apply(current);

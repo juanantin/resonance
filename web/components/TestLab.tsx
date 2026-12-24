@@ -13,7 +13,7 @@ import { setMode, useCity } from "../lib/store";
 import { short } from "./WalletButton";
 import { useNow } from "./Panels";
 
-const GAS_LINKS = [["Bridge HYPE to Elysium", "https://montramarkets.xyz/bridge"]];
+const GAS_LINKS = [["Get S on Sonic", "https://my.soniclabs.com"]];
 
 export default function TestLab() {
   const city = useCity();
@@ -44,7 +44,7 @@ export default function TestLab() {
   if (city.mode !== "testnet") {
     return (
       <div className="tab">
-        <p>You&apos;re looking at <b>sample data</b>. The test lab runs the real contracts on <b>Elysium</b> with test tokens (tRESONANCE, tHYPE and test copies of the five Montra tokens) that have no value. Elysium has no public test network, so deploying costs a little real HYPE for gas.</p>
+        <p>You&apos;re looking at <b>sample data</b>. The test lab runs the real contracts on <b>Sonic</b> with test tokens (tRESONANCE, a test income token and test copies of the five reward tokens) that have no value. Deploying on Sonic mainnet costs a little real S for gas.</p>
         <button className="btn primary wide" onClick={() => setMode("testnet")}>Switch to test mode</button>
       </div>
     );
@@ -56,7 +56,7 @@ export default function TestLab() {
       const v = await deployTestCity({ earlyBird: eb }, setStep);
       rememberCity(v);
       await connectCity(v, address ?? null);
-      return `Your test ring is live. Grab test ${TICKER} below and found a home.`;
+      return `Your test city is live. Grab test ${TICKER} below and build a tower.`;
     });
 
   const pendingFunds = city.residentsFunds + city.streetFunds;
@@ -71,22 +71,22 @@ export default function TestLab() {
           <p className="muted small">Use a wallet just for testing (MetaMask, Coinbase Wallet, Rabby). On a phone, open this page inside the wallet app&apos;s browser.</p>
         </>
       ) : chainId !== CHAIN.id ? (
-        <button className="btn primary wide" onClick={() => switchChain({ chainId: CHAIN.id })}>Switch wallet to Elysium</button>
+        <button className="btn primary wide" onClick={() => switchChain({ chainId: CHAIN.id })}>Switch wallet to Sonic</button>
       ) : (
         <div className="stat-grid">
           <div><span className="muted">Wallet</span><b>{short(address!)}</b></div>
-          <div><span className="muted">HYPE (gas)</span><b>{c ? c.gasBalance.toFixed(4) : "…"}</b></div>
+          <div><span className="muted">S (gas)</span><b>{c ? c.gasBalance.toFixed(4) : "…"}</b></div>
         </div>
       )}
       <p className="muted small">
-        Gas on Elysium is paid in HYPE.{" "}
+        Gas on Sonic is paid in S.{" "}
         {GAS_LINKS.map(([n, u]) => (
           <a key={u} href={u} target="_blank" rel="noreferrer">{n}</a>
         ))}
-        . A deploy plus a test session costs well under 0.05 HYPE.
+        . A deploy plus a test session costs well under 1 S.
       </p>
 
-      <h3>2 · Test ring</h3>
+      <h3>2 · Test city</h3>
       {!vault ? (
         <>
           <p>Deploy your own copy of {GAME.name} with test tokens. Your wallet asks you to confirm {DEPLOY_STEPS.length} times.</p>
@@ -97,7 +97,7 @@ export default function TestLab() {
             ))}
           </div>
           <button className="btn primary wide" disabled={!isConnected || chainId !== CHAIN.id || !!busy} onClick={deploy}>
-            {busy === "deploy" ? "Deploying…" : "Deploy test ring"}
+            {busy === "deploy" ? "Deploying…" : "Deploy test city"}
           </button>
           {step >= 0 && (
             <ol className="steps">
@@ -122,7 +122,7 @@ export default function TestLab() {
             <button className="btn small" onClick={() => { navigator.clipboard?.writeText(window.location.href); setMsg({ ok: true, text: "Link copied: anyone with it opens this test city." }); }}>Copy share link</button>
             <button className="btn small ghost" onClick={() => { rememberCity(null); connectCity(null, null); setMode("preview"); setMode("testnet"); }}>Forget this city</button>
           </div>
-          {!c && <p className="muted small">{chainError() ? `Can't read the ring: ${chainError()}` : "Loading the ring from Elysium…"}</p>}
+          {!c && <p className="muted small">{chainError() ? `Can't read the city: ${chainError()}` : "Loading the city from Sonic…"}</p>}
         </>
       )}
 
@@ -132,7 +132,7 @@ export default function TestLab() {
           <div className="stat-grid">
             <div><span className="muted">Your test {TICKER}</span><b>{Math.floor(city.resonanceBalance).toLocaleString()}</b></div>
             <div><span className="muted">Early bird</span><b>{c.isEarlyBird ? `ends in ${formatCountdown(ebLeft)}` : c.earlyBirdFinalized ? "over, paid out" : "over"}</b></div>
-            <div><span className="muted">tHYPE waiting to buy</span><b>{pendingFunds.toLocaleString("en-US", { maximumFractionDigits: 3 })}</b></div>
+            <div><span className="muted">Test income waiting to buy</span><b>{pendingFunds.toLocaleString("en-US", { maximumFractionDigits: 3 })}</b></div>
           </div>
           <div className="lab-actions">
             <button className="btn" disabled={!!busy} onClick={() => act("faucet", testActions.faucet)}>{busy === "faucet" ? "…" : `Get 1,000,000 test ${TICKER}`}</button>
@@ -140,9 +140,9 @@ export default function TestLab() {
               <input className="input narrow" value={tax} onChange={(e) => setTax(e.target.value)} inputMode="decimal" />
               <button className="btn" disabled={!!busy} onClick={() => act("trade", () => testActions.simulateTrading(parseEther(tax || "0")))}>{busy === "trade" ? "…" : `Simulate ${TICKER} trading`}</button>
             </div>
-            <p className="muted small">Stands in for real trading on Montra: books that many tHYPE of creator fees for the vault in the test fee hook (min {c.minOrder.toLocaleString()} tHYPE per buy).</p>
+            <p className="muted small">Stands in for real trading on Bullshot: books that many test-income tokens of creator fees for the vault in the test fee collector (min {c.minOrder.toLocaleString()} per buy).</p>
             <button className="btn" disabled={!!busy} onClick={() => act("collect", testActions.collectFees)}>{busy === "collect" ? "…" : "Collect creator fees"}</button>
-            <p className="muted small">Pulls the fees into the vault and splits them: 70% homes, 15% Games pool, 15% ops.</p>
+            <p className="muted small">Pulls the fees into the vault and splits them: 70% towers, 15% Race pool, 15% ops.</p>
             <button className="btn" disabled={!!busy} onClick={() => act("buy", testActions.requestBuy)}>{busy === "buy" ? "…" : "Trigger a buy (requestBuy)"}</button>
             {c.pausedUntil > now && <p className="warn small">Buying paused for {formatCountdown(c.pausedUntil - now)} after a rejected order.</p>}
             {c.lastBuyAt + c.minInterval > now && <p className="muted small">Next buy allowed in {formatCountdown(c.lastBuyAt + c.minInterval - now)}.</p>}

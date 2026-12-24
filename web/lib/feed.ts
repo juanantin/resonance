@@ -40,25 +40,25 @@ export function postFromEvent(e: CityEvent): Omit<Post, "id" | "at"> | null {
         city: lead?.id ?? null,
         kind: "score",
         token: e.token,
-        text: `A supply ship docked with ${fmt(e.tokens)} ${TOKENS[e.token].token} for ${cities.map((d) => d.city).join(" and ") || "its homes"}: ${
+        text: `A supply pulse docked with ${fmt(e.tokens)} ${TOKENS[e.token].token} for ${cities.map((d) => d.city).join(" and ") || "its homes"}: ${
           e.buildings === 1 ? "all for 1 home" : `shared by ${fmt(e.buildings)} homes`
         }.`,
       };
     }
     case "built": {
       const d = DISTRICTS[e.building.district];
-      return { handle: d.handle, city: d.id, kind: "build", text: `A new home in ${d.city}: No. ${fmt(e.building.id)} was founded.` };
+      return { handle: d.handle, city: d.id, kind: "build", text: `A new tower in ${d.city}: No. ${fmt(e.building.id)} was built.` };
     }
     case "levelUp": {
       const d = DISTRICTS[e.building.district];
-      return { handle: NEWS, city: null, kind: "level", text: `Home No. ${fmt(e.building.id)} in ${d.city} grew a floor. Now level ${e.from + 1}.` };
+      return { handle: NEWS, city: null, kind: "level", text: `Tower No. ${fmt(e.building.id)} in ${d.city} grew a floor. Now level ${e.from + 1}.` };
     }
     case "invited": {
       const d = DISTRICTS[e.building.district];
-      return { handle: d.handle, city: d.id, kind: "invite", text: `No. ${fmt(e.building.id)} keeps bringing friends to ${d.city}. Another lantern lit.` };
+      return { handle: d.handle, city: d.id, kind: "invite", text: `No. ${fmt(e.building.id)} keeps bringing friends to ${d.city}. Another beacon lit.` };
     }
     case "taxIn":
-      return { handle: NEWS, city: null, kind: "news", text: `The vault just collected ${e.amount.toLocaleString("en-US", { maximumFractionDigits: 3 })} HYPE of tax from ${TICKER} trading.` };
+      return { handle: NEWS, city: null, kind: "news", text: `The vault just collected ${e.amount.toLocaleString("en-US", { maximumFractionDigits: 3 })} S of tax from ${TICKER} trading.` };
     case "weekClosed":
       return {
         handle: NEWS,
@@ -79,14 +79,14 @@ export function startFeed() {
   // The real city only shows real events; the sample posts are for the preview.
   const realCity = !!LIVE.vault || (typeof window !== "undefined" && !!new URLSearchParams(window.location.search).get("city"));
   const seed: Omit<Post, "id" | "at">[] = realCity
-    ? [{ handle: NEWS, city: null, kind: "news", text: `${GAME.name} is open. Pick a colony, found a home, earn its token.` }]
+    ? [{ handle: NEWS, city: null, kind: "news", text: `${GAME.name} is open. Pick a district, build a tower, earn its token.` }]
     : PRELAUNCH
-    ? [{ handle: NEWS, city: null, kind: "news", text: `${GAME.name} opens soon. ${TICKER} launches on Montra: 3,000 homes, five colonies, five tokens.` }]
+    ? [{ handle: NEWS, city: null, kind: "news", text: `${GAME.name} opens soon. ${TICKER} launches on Bullshot: 3,000 towers, five districts, five tokens.` }]
     : [
-    { handle: NEWS, city: null, kind: "news", text: "The Games: Heliopolis leads the week on new homes. Astropolis three behind." },
-    { handle: DISTRICTS[1].handle, city: 1, kind: "score", token: 2, text: "A supply ship docked with 1,210,400 EACCAT for Astropolis: shared by 224 homes." },
-    { handle: DISTRICTS[4].handle, city: 4, kind: "news", text: "Thalassa earns LiquidV, and the lake still has room: the plots nearest the temple are free." },
-    { handle: DISTRICTS[0].handle, city: 0, kind: "score", token: 0, text: "Heliopolis earns MONTRA, Montra's own token, bought on every supply run." },
+    { handle: NEWS, city: null, kind: "news", text: "The Race: Velocity leads the week on new towers. Echo three behind." },
+    { handle: DISTRICTS[1].handle, city: 1, kind: "score", token: 2, text: "A supply pulse docked with 1,210,400 USDC for Echo: shared by 224 towers." },
+    { handle: DISTRICTS[4].handle, city: 4, kind: "news", text: "Frequency earns stS, and the lake still has room: the plots nearest the temple are free." },
+    { handle: DISTRICTS[0].handle, city: 0, kind: "score", token: 0, text: "Velocity earns SHADOW, Bullshot's own token, bought on every supply run." },
   ];
   seed.forEach((p, i) => push(p, now - (i + 1) * 7 * 60_000));
   onCityEvent((e) => {

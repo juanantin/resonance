@@ -1,12 +1,13 @@
-// The painted world: ELYSION as an isometric map of painted sprites (PixiJS), brought to life.
-// Every home on chain stands on its own plot (nearest its colony's landmark first, like the NFT's
-// plot number), drawn with its style's painting; its level sets its size (compact, then grand,
-// growing a little with every level). Trees sway, citizens walk the avenues, clouds and egrets
-// drift past, water glints, the supply airship flies in when the ring buys. Nothing here decides
-// game state: it only draws what the store holds. Same public API as the old 3D RingScene.
+// The city: RESONANCE as an isometric night grid drawn in code (PixiJS), brought to life.
+// Concentric sound-wave ring roads spread out from the Core; five districts sit on them, each a
+// town of towers around its beacon. Every tower on chain stands on its own plot (nearest its
+// district's beacon first, like the NFT's plot number), shaped by its style (spire, stack, dome)
+// and one floor taller per level. Light trails race round the rings; a supply run sends a pulse
+// from the Core to each district that got its token. Nothing here decides game state: it only
+// draws what the store holds. Same public API as ELYSION's RingScene.
 
-import { AnimatedSprite, Application, Assets, ColorMatrixFilter, Container, Graphics, Sprite, Texture, TilingSprite } from "pixi.js";
-import { levelForUsd } from "./config";
+import { Application, ColorMatrixFilter, Container, Graphics, Sprite, Texture } from "pixi.js";
+import { DISTRICTS, levelForUsd } from "./config";
 import type { Building } from "./store";
 
 export type Theme = "light" | "dark";
@@ -15,38 +16,36 @@ export interface RingCallbacks {
   onColony?: (colony: number | null) => void;
 }
 
-type Meta = { file: string; w: number; h: number; ax: number; ay: number };
-const BASE = "/world/";
-const COLONY_KEY = ["helio", "astro", "nea", "kalli", "thal"];
-const STYLE_KEY = ["villa", "tower", "temple"];
+const hex = (c: string) => parseInt(c.slice(1), 16);
+const INK = DISTRICTS.map((d) => hex(d.colour));
+const HOT = 0xff7a3d, WARM = 0xffb36b, ICE = 0x8fd3ff, COOL = 0x3d8bff;
 
 // ─────────── layout (flat ground units; one plot = P) ───────────
 const P = 112;
 const K = Math.SQRT1_2;
-/** Flat ground point → isometric screen point (world container space). */
+/** Flat ground point → isometric screen point (world container space). A ground circle of
+ *  radius r is an ellipse r wide and r/2 tall on screen. */
 const iso = (fx: number, fy: number) => ({ x: (fx - fy) * K, y: (fx + fy) * K * 0.5 });
-const AKRO = { x: 0, y: 0 };
 const SPREAD = 1.12;
-/** Colony centres in plots (index = contract colony id), arranged around the Akropolis. */
+/** District centres in plots (index = contract district id), on a ring around the Core. */
 export const COLONY_POS: [number, number][] = ([
-  [-23.3, -2.1], // Heliopolis (upper left on screen)
-  [-2.1, -23.3], // Astropolis (upper right)
-  [21.2, -9.9], // Neapolis (right)
-  [-9.9, 21.2], // Kallipolis (left)
-  [18.4, 18.4], // Thalassa (bottom)
+  [-23.3, -2.1], // Velocity (upper left on screen)
+  [-2.1, -23.3], // Echo (upper right)
+  [21.2, -9.9], // Harmonic (right)
+  [-9.9, 21.2], // Pulse (left)
+  [18.4, 18.4], // Frequency (bottom)
 ] as [number, number][]).map(([x, y]) => [x * SPREAD, y * SPREAD] as [number, number]);
 const LANDMARK_CLEAR = 3.4;
-/** Homes sit in blocks of 3 × 3 with a garden lane around each block (every fourth row is lane). */
+/** Towers sit in blocks of 3 × 3 with a lane around each block (every fourth row is lane). */
 const BLOCK = 4;
-/** A green belt between neighbouring colonies, so each reads as its own town. */
+/** An empty band between neighbouring districts, so each reads as its own town. */
 const BELT = 4;
 const GRID = 62;
-/** Is (x, y), in plots relative to its colony's centre, a garden lane rather than a plot? */
+const CORE_CLEAR = 4.6;
 const isLane = (x: number, y: number, c: number) => {
   const m = (v: number) => ((v % BLOCK) + BLOCK) % BLOCK;
   return m(x - Math.round(COLONY_POS[c][0])) === 0 || m(y - Math.round(COLONY_POS[c][1])) === 0;
 };
-/** Nearest colony to a ground point and how far inside its own territory the point is. */
 function territory(x: number, y: number) {
   let best = 0, d1 = Infinity, d2 = Infinity;
   COLONY_POS.forEach(([cx, cy], i) => {
@@ -54,9 +53,7 @@ function territory(x: number, y: number) {
     if (d < d1) { d2 = d1; d1 = d; best = i; } else if (d < d2) d2 = d;
   });
   return { c: best, d: d1, margin: d2 - d1 };
-} // plots kept free around each landmark
-const AKRO_CLEAR = 4.6;
-
+}
 function rng(seed: number) {
   let s = seed >>> 0 || 1;
   return () => {
@@ -69,14 +66,14 @@ function segDist(px: number, py: number, ax: number, ay: number, bx: number, by:
   return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
 }
 
-/** Plots of each colony in plot units, nearest the landmark first. Deterministic. */
+/** Plots of each district in plot units, nearest the beacon first. Deterministic. */
 const PLOTS: [number, number][][] = (() => {
   const out: [number, number][][] = COLONY_POS.map(() => []);
   const cells: { x: number; y: number; c: number; d: number }[] = [];
   const j = rng(77);
   for (let x = -GRID; x <= GRID; x++) {
     for (let y = -GRID; y <= GRID; y++) {
-      if (Math.hypot(x, y) < AKRO_CLEAR + 1.5) continue;
+      if (Math.hypot(x, y) < CORE_CLEAR + 1.5) continue;
       const { c: best, d: bd, margin } = territory(x, y);
       if (bd < LANDMARK_CLEAR || margin < BELT || isLane(x, y, best)) continue;
       if (COLONY_POS.some(([cx, cy]) => segDist(x, y, 0, 0, cx, cy) < 0.9)) continue; // avenues
@@ -95,15 +92,14 @@ function plotAt(c: number, p: number): [number, number] {
 }
 const plotScreen = (c: number, p: number) => { const [x, y] = plotAt(c, p); return iso(x * P, y * P); };
 const colonyScreen = (c: number) => iso(COLONY_POS[c][0] * P, COLONY_POS[c][1] * P);
+/** Ring roads (ground radii, in world units). */
+const RINGS = Array.from({ length: 11 }, (_, i) => (6 + i * 5.2) * P);
 
-/** Home size: compact up to level 2, grand from level 3, growing a little with each level. */
-function homeLook(level: number) {
-  const tier = level <= 2 ? "s" : "l";
-  const grow = tier === "s" ? 1 + (level - 1) * 0.07 : 1 + Math.min(8, level - 3) * 0.045;
-  return { tier, grow };
-}
+/** Floors drawn for a level (one per level, capped so the map stays readable; the card shows the real level). */
+const floorsFor = (level: number) => Math.min(14, 2 + level);
 
 interface Home { id: number; sprite: Sprite; x: number; y: number; level: number; key: string; rise: number; bump: number; mine: boolean }
+interface Trail { r: number; a: number; v: number; len: number; hot: boolean }
 
 export class RingScene {
   private app!: Application;
@@ -112,24 +108,18 @@ export class RingScene {
   private ready = false;
   private reduced = false;
   private phone = false;
-  private meta: Record<string, Meta> = {};
-  private tex: Record<string, Texture> = {};
+  private tex = new Map<string, { t: Texture; ax: number; ay: number }>();
+  private bg = new Graphics();
   private world = new Container();
   private ground = new Container();
   private objects = new Container();
-  private sky = new Container();
   private fxLayer = new Container();
   private glowLayer = new Container();
-  private backdrop: Sprite | null = null;
-  private backdropTop = 0;
+  private trailG = new Graphics();
   private homes = new Map<number, Home>();
-  private trees: { s: Sprite; phase: number; amp: number }[] = [];
-  private fillTrees: Sprite[] = [];
-  private walkers: { s: AnimatedSprite; a: { x: number; y: number }; b: { x: number; y: number }; t: number; v: number }[] = [];
-  private clouds: { s: Sprite; sh: Sprite; v: number }[] = [];
-  private birds: { g: Graphics; x: number; y: number; v: number; ph: number }[] = [];
+  private trails: Trail[] = [];
+  private beacons: Graphics[] = [];
   private fx: { o: Container; t: number; life: number; step: (o: Container, p: number) => void }[] = [];
-  private ship: { s: Sprite; t: number; from: { x: number; y: number }; to: { x: number; y: number }; done: () => void } | null = null;
   private selRing = new Graphics();
   private mineRings = new Graphics();
   private leaderGlow = new Graphics();
@@ -140,8 +130,8 @@ export class RingScene {
   private me = "";
   private selected: number | null = null;
   private leader = -1;
-  private theme: Theme = "light";
-  private night = new ColorMatrixFilter();
+  private theme: Theme = "dark";
+  private day = new ColorMatrixFilter();
   private fly: { x0: number; y0: number; s0: number; x1: number; y1: number; s1: number; start: number; dur: number } | null = null;
   private drag: { x: number; y: number; wx: number; wy: number; moved: boolean } | null = null;
   private pinch: { d: number; s: number } | null = null;
@@ -158,7 +148,7 @@ export class RingScene {
     this.theme = theme;
     this.phone = el.clientWidth < 700;
     this.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.labels = [{ el: null, at: () => ({ x: 0, y: -330 }) }, ...COLONY_POS.map((_, i) => ({ el: null, at: () => { const p = colonyScreen(i); return { x: p.x, y: p.y - 230 }; } }))];
+    this.labels = [{ el: null, at: () => ({ x: 0, y: -560 }) }, ...COLONY_POS.map((_, i) => ({ el: null, at: () => { const p = colonyScreen(i); return { x: p.x, y: p.y - 420 }; } }))];
     this.start().catch((e) => console.error("world failed to start", e));
     return true;
   }
@@ -169,25 +159,14 @@ export class RingScene {
     if (!this.alive) { app.destroy(true); return; }
     this.host.appendChild(app.canvas);
     app.canvas.style.touchAction = "none";
-    this.meta = await (await fetch(BASE + "manifest.json")).json();
-    const names = Object.keys(this.meta);
-    const loaded = await Promise.all(names.map((n) => Assets.load<Texture>(BASE + this.meta[n].file).catch(() => null)));
-    names.forEach((n, i) => { if (loaded[i]) this.tex[n] = loaded[i]!; });
-    if (!this.alive) return;
-
-    app.stage.addChild(this.world);
-    // the ring rising into space beyond the colonies, fading into the land below
-    if (this.tex.backdrop) {
-      this.backdrop = new Sprite(this.tex.backdrop);
-      app.stage.addChild(this.backdrop);
-    }
-    this.world.addChild(this.ground, this.mineRings, this.selRing, this.leaderGlow, this.objects, this.glowLayer, this.fxLayer, this.sky);
+    app.stage.addChild(this.bg, this.world);
+    this.world.addChild(this.ground, this.trailG, this.mineRings, this.selRing, this.leaderGlow, this.objects, this.glowLayer, this.fxLayer);
     this.objects.sortableChildren = true;
     this.glowLayer.blendMode = "add";
+    this.trailG.blendMode = "add";
     this.buildGround();
     this.buildLandmarks();
-    this.buildNature();
-    this.buildLife();
+    this.buildTrails();
     this.setTheme(this.theme);
     this.starting = true;
     this.home(true);
@@ -197,80 +176,106 @@ export class RingScene {
     this.ready = true;
     if (this.pendingView) { const [x, y, s] = this.pendingView; this.pendingView = null; this.view(x, y, s, true); }
     if (this.pending) { const p = this.pending; this.pending = null; this.sync(p.b, false, p.me); }
-    app.renderer.on("resize", () => this.layoutBackdrop());
-    this.layoutBackdrop();
+    app.renderer.on("resize", () => this.drawSky());
+    this.drawSky();
   }
 
   destroy() {
     this.alive = false;
-    if (this.ready) {
-      this.app.destroy(true, { children: true });
-    }
+    if (this.ready) this.app.destroy(true, { children: true });
     this.inscriptions.forEach((i) => i.el.remove());
   }
 
+  // ─────────── the sky (screen space) ───────────
+  private drawSky() {
+    const w = this.host.clientWidth, h = this.host.clientHeight, g = this.bg.clear();
+    g.rect(0, 0, w, h).fill(0x05070d);
+    // a horizon glow behind the far districts, cool above, warm low
+    for (let i = 0; i < 14; i++) g.ellipse(w / 2, h * 0.34, w * (0.9 - i * 0.04), h * (0.22 - i * 0.012)).fill({ color: i < 7 ? COOL : HOT, alpha: 0.018 });
+    const r = rng(5);
+    for (let i = 0; i < 180; i++) g.circle(r() * w, r() * h * 0.45, r() * 1.1 + 0.2).fill({ color: 0xcfe3ff, alpha: 0.2 + r() * 0.5 });
+  }
+
   // ─────────── building the world ───────────
-  private spr(name: string, scale = 0.5) {
-    const m = this.meta[name], t = this.tex[name];
-    if (!m || !t) return null;
-    const s = new Sprite(t);
-    s.anchor.set(m.ax / m.w, m.ay / m.h);
-    s.scale.set(scale);
-    return s;
-  }
-
   private buildGround() {
-    // the land: a great diamond of lawn in the ring's flat plane
-    const flat = new Container();
-    flat.rotation = Math.PI / 4;
-    const tilt = new Container();
-    tilt.scale.y = 0.5;
-    tilt.addChild(flat);
-    this.ground.addChild(tilt);
-    const R = (GRID + 40) * P;
-    if (this.tex["tex-lawn"]) {
-      const lawn = new TilingSprite({ texture: this.tex["tex-lawn"], width: R * 2, height: R * 2 });
-      lawn.position.set(-R, -R);
-      lawn.tileScale.set(2.4);
-      const soft = new ColorMatrixFilter();
-      soft.saturate(-0.42, false);
-      soft.brightness(0.98, true);
-      lawn.filters = [soft];
-      lawn.tint = 0xe2ead2;
-      lawn.alpha = 0.2;
-      flat.addChild(lawn);
-    }
-    flat.addChildAt(new Graphics().rect(-R, -R, R * 2, R * 2).fill(0x8aa56c), 0);
-    // soft edge: the land fades into the haze at its rim
-    const edge = new Graphics();
-    for (let i = 0; i < 14; i++) edge.rect(-R + i * 40, -R + i * 40, (R - i * 40) * 2, (R - i * 40) * 2).stroke({ width: 40, color: 0xd9dde0, alpha: 0.07 * (14 - i) / 14 });
-    flat.addChild(edge);
-    // avenues: paved processional ways from the Akropolis to each colony
-    const path = this.tex["tex-path"];
-    for (const [cx, cy] of COLONY_POS) {
-      const len = Math.hypot(cx, cy) * P, ang = Math.atan2(cy, cx);
-      const w = 0.9 * P;
-      if (path) {
-        const a = new TilingSprite({ texture: path, width: len, height: w });
-        a.tileScale.set(0.35);
-        a.anchor.set(0, 0.5);
-        a.rotation = ang;
-        flat.addChild(a);
-      } else {
-        const g = new Graphics().moveTo(0, 0).lineTo(cx * P, cy * P).stroke({ width: w, color: 0xe9e4d6 });
-        flat.addChild(g);
-      }
-      const rim = new Graphics().moveTo(0, 0).lineTo(cx * P, cy * P).stroke({ width: w + 10, color: 0xf4f1ea, alpha: 0.35 });
-      flat.addChildAt(rim, flat.children.length - 1);
-    }
-    // marble plazas around the landmarks and the Akropolis
-    const plaza = new Graphics();
-    plaza.circle(0, 0, AKRO_CLEAR * P * 0.92).fill({ color: 0xeeeae0, alpha: 0.9 }).stroke({ width: 8, color: 0xffffff, alpha: 0.6 });
-    for (const [cx, cy] of COLONY_POS) plaza.circle(cx * P, cy * P, (LANDMARK_CLEAR - 0.6) * P).fill({ color: 0xeeeae0, alpha: 0.85 }).stroke({ width: 6, color: 0xffffff, alpha: 0.5 });
-    flat.addChild(plaza);
+    const g = new Graphics();
+    const R = (GRID + 8) * P;
+    g.ellipse(0, 0, R, R / 2).fill(0x0b1122);
+    g.ellipse(0, 0, R, R / 2).stroke({ width: 4, color: 0x1f2a45 });
+    // soft rim fading into the night
+    for (let i = 1; i < 10; i++) g.ellipse(0, 0, R + i * 90, (R + i * 90) / 2).stroke({ width: 90, color: 0x0b1122, alpha: 0.55 - i * 0.055 });
+    // the sound-wave ring roads
+    RINGS.forEach((r, i) => {
+      const hot = i % 2 === 1;
+      g.ellipse(0, 0, r, r / 2).stroke({ width: hot ? 14 : 10, color: hot ? HOT : COOL, alpha: hot ? 0.34 : 0.22 });
+      g.ellipse(0, 0, r, r / 2).stroke({ width: 2, color: hot ? WARM : ICE, alpha: 0.55 });
+    });
+    // avenues: from the Core to each district's beacon
+    COLONY_POS.forEach(([cx, cy], i) => {
+      const p = iso(cx * P, cy * P);
+      g.moveTo(0, 0).lineTo(p.x, p.y).stroke({ width: 26, color: INK[i], alpha: 0.12 });
+      g.moveTo(0, 0).lineTo(p.x, p.y).stroke({ width: 3, color: INK[i], alpha: 0.6 });
+    });
+    // plazas: a lit disc under each beacon and the Core
+    g.ellipse(0, 0, CORE_CLEAR * P, (CORE_CLEAR * P) / 2).fill({ color: 0x16203a, alpha: 0.95 }).stroke({ width: 4, color: WARM, alpha: 0.6 });
+    COLONY_POS.forEach(([cx, cy], i) => {
+      const p = iso(cx * P, cy * P), r = (LANDMARK_CLEAR - 0.6) * P;
+      g.ellipse(p.x, p.y, r, r / 2).fill({ color: 0x131a30, alpha: 0.95 }).stroke({ width: 4, color: INK[i], alpha: 0.7 });
+      g.ellipse(p.x, p.y, r * 0.62, r * 0.31).stroke({ width: 2, color: INK[i], alpha: 0.35 });
+    });
+    this.ground.addChild(g);
   }
 
-  private add(s: Sprite, x: number, y: number) {
+  /** Draws an isometric box: left and right faces, a lit top. Origin at the front bottom corner. */
+  private box(g: Graphics, w: number, h: number, ink: number, lit: boolean, top = 0xe9eef8) {
+    const hw = w * 0.866, hh = w * 0.5;
+    g.poly([0, 0, -hw, -hh, -hw, -hh - h, 0, -h]).fill(0x141b2e);
+    g.poly([0, 0, hw, -hh, hw, -hh - h, 0, -h]).fill(0x1d2640);
+    g.poly([0, -h, -hw, -hh - h, 0, -2 * hh - h, hw, -hh - h]).fill(top);
+    for (let k = 9; k < h - 5; k += 9) {
+      g.moveTo(3, -k).lineTo(hw - 3, -hh - k).stroke({ width: 2, color: ink, alpha: lit ? 0.9 : 0.35 });
+      g.moveTo(-3, -k).lineTo(-hw + 3, -hh - k).stroke({ width: 2, color: ink, alpha: lit ? 0.45 : 0.16 });
+    }
+  }
+
+  /** A tower's picture, cached per district, style and floor count. */
+  private towerTex(d: number, style: number, floors: number) {
+    const key = `${d}-${style}-${floors}`;
+    const hit = this.tex.get(key);
+    if (hit) return hit;
+    const g = new Graphics();
+    const ink = INK[d];
+    const fh = 9;
+    if (style === 0) {
+      // spire: slim and tall, an antenna with a light
+      const h = 30 + floors * fh * 1.25;
+      this.box(g, 22, h, ink, true);
+      g.moveTo(0, -h - 22).lineTo(0, -h - 22 - 26 - floors * 2).stroke({ width: 3, color: ink });
+      g.circle(0, -h - 22 - 26 - floors * 2, 4).fill(0xffffff);
+    } else if (style === 1) {
+      // stack: a wide block with a narrower one on top
+      const h = 18 + floors * fh * 0.8;
+      this.box(g, 40, h, ink, true);
+      const g2 = new Graphics();
+      this.box(g2, 26, 10 + floors * 3, ink, true);
+      g2.position.set(0, -h - 12);
+      g.addChild(g2);
+    } else {
+      // dome: a block crowned with a glass dome in the district's colour
+      const h = 18 + floors * fh;
+      this.box(g, 32, h, ink, false);
+      g.ellipse(0, -h - 16, 24, 12).fill({ color: ink, alpha: 0.85 });
+      g.ellipse(0, -h - 22, 18, 14).fill({ color: ink, alpha: 0.55 }).stroke({ width: 2, color: 0xffffff, alpha: 0.7 });
+    }
+    const b = g.getLocalBounds();
+    const t = this.app.renderer.generateTexture({ target: g, resolution: 2 });
+    const entry = { t, ax: -b.x / b.width, ay: -b.y / b.height };
+    g.destroy({ children: true });
+    this.tex.set(key, entry);
+    return entry;
+  }
+
+  private add(s: Container, x: number, y: number) {
     s.position.set(x, y);
     s.zIndex = y;
     this.objects.addChild(s);
@@ -278,94 +283,41 @@ export class RingScene {
   }
 
   private buildLandmarks() {
-    const akro = this.spr("lm-akro", 0.7);
-    if (akro) this.add(akro, 0, 120);
-    COLONY_KEY.forEach((k, i) => {
-      const s = this.spr("lm-" + k, 0.78);
+    // the Core: the tallest spire in the city, at the centre of every ring
+    const core = new Graphics();
+    this.box(core, 70, 520, WARM, true, 0xfff0de);
+    core.moveTo(0, -560).lineTo(0, -760).stroke({ width: 6, color: WARM });
+    core.circle(0, -760, 10).fill(0xffffff);
+    this.add(core, 0, 60);
+    const halo = new Graphics();
+    for (let i = 0; i < 8; i++) halo.circle(0, -420, 90 + i * 40).fill({ color: HOT, alpha: 0.05 });
+    this.glowLayer.addChild(halo);
+    // a beacon per district
+    COLONY_POS.forEach((_, i) => {
       const p = colonyScreen(i);
-      if (s) this.add(s, p.x, p.y + 90);
+      const b = new Graphics();
+      this.box(b, 46, 300, INK[i], true, 0xf4f7fc);
+      b.moveTo(0, -330).lineTo(0, -430).stroke({ width: 4, color: INK[i] });
+      b.circle(0, -430, 7).fill(0xffffff);
+      this.add(b, p.x, p.y + 40);
+      const glow = new Graphics();
+      for (let k = 0; k < 6; k++) glow.circle(p.x, p.y - 300, 50 + k * 30).fill({ color: INK[i], alpha: 0.05 });
+      this.glowLayer.addChild(glow);
+      this.beacons.push(glow);
     });
-  }
-
-  private treeNames() {
-    return Object.keys(this.meta).filter((n) => n.startsWith("tree-"));
-  }
-
-  private buildNature() {
-    const names = this.treeNames();
-    if (!names.length) return;
-    const r = rng(9);
-    const plant = (x: number, y: number, scale: number) => {
-      const s = this.spr(names[Math.floor(r() * names.length)], scale);
-      if (!s) return;
-      this.add(s, x, y);
-      this.trees.push({ s, phase: r() * 6.28, amp: 0.015 + r() * 0.02 });
-    };
-    // cypress and olive rows along the avenues
-    for (const [cx, cy] of COLONY_POS) {
-      const n = Math.floor(Math.hypot(cx, cy) / 1.6);
-      for (let i = 2; i < n - 1; i++) {
-        const t = i / n, px = cx * t, py = cy * t, nx = -cy / Math.hypot(cx, cy), ny = cx / Math.hypot(cx, cy);
-        for (const side of [-1, 1]) { const p = iso((px + nx * side * 0.75) * P, (py + ny * side * 0.75) * P); plant(p.x, p.y, 0.32); }
-      }
-    }
-    // groves on the outskirts and between the colonies
-    for (let i = 0; i < (this.phone ? 380 : 900); i++) {
-      const a = r() * Math.PI * 2, d = 7 + r() * (GRID - 4), fx = Math.cos(a) * d, fy = Math.sin(a) * d;
-      const t = territory(fx, fy);
-      // groves fill the green belts between colonies and the land beyond the built towns
-      if (t.margin > BELT - 0.6 && t.d < 26) continue;
-      if (COLONY_POS.some(([cx, cy]) => segDist(fx, fy, 0, 0, cx, cy) < 1.6)) continue;
-      const p = iso(fx * P, fy * P);
-      plant(p.x, p.y, 0.3 + r() * 0.18);
-    }
-  }
-
-  private buildLife() {
-    // citizens walking the avenues
-    const frames = Object.keys(this.meta).filter((n) => n.startsWith("walker-")).sort((a, b) => +a.split("-")[1] - +b.split("-")[1]).map((n) => this.tex[n]).filter(Boolean);
-    if (frames.length >= 2) {
-      const r = rng(3);
-      for (let i = 0; i < (this.phone ? 16 : 34); i++) {
-        const c = i % COLONY_POS.length, out = r() < 0.5;
-        const [cx, cy] = COLONY_POS[c], side = (r() - 0.5) * 0.5;
-        const nx = -cy / Math.hypot(cx, cy), ny = cx / Math.hypot(cx, cy);
-        const A = iso((nx * side) * P + cx * P * 0.12, (ny * side) * P + cy * P * 0.12), B = iso((cx * 0.82 + nx * side) * P, (cy * 0.82 + ny * side) * P);
-        const s = new AnimatedSprite(frames);
-        s.anchor.set(0.5, 0.95);
-        s.scale.set(0.26);
-        s.animationSpeed = 0.14;
-        if (!this.reduced) s.play();
-        this.objects.addChild(s);
-        this.walkers.push({ s, a: out ? A : B, b: out ? B : A, t: r(), v: 0.012 + r() * 0.01 });
-      }
-    }
-    // clouds drifting high, with their shadows on the land
-    const cl = Object.keys(this.meta).filter((n) => n.startsWith("cloud-"));
-    const r = rng(5);
-    for (let i = 0; i < (this.phone ? 5 : 9) && cl.length; i++) {
-      const n = cl[i % cl.length];
-      const sh = this.spr(n, 0.9)!, s = this.spr(n, 0.9)!;
-      sh.tint = 0x1e2a1a; sh.alpha = 0.12; sh.anchor.set(0.5);
-      s.alpha = 0.92; s.anchor.set(0.5);
-      const x = (r() - 0.5) * 7000, y = (r() - 0.5) * 3400;
-      sh.position.set(x + 160, y + 520);
-      s.position.set(x, y);
-      this.ground.addChild(sh);
-      this.sky.addChild(s);
-      this.clouds.push({ s, sh, v: 8 + r() * 10 });
-    }
-    // egrets crossing the sky
-    for (let i = 0; i < 7; i++) {
-      const g = new Graphics();
-      this.sky.addChild(g);
-      this.birds.push({ g, x: -2600 - i * 90, y: -900 + (i % 3) * 40 + i * 12, v: 70 + (i % 2) * 8, ph: i });
-    }
     this.selRing.visible = false;
   }
 
-  // ─────────── homes ───────────
-  /** Draw every building the store holds. New homes rise; homes that gained a level grow. */
+  private buildTrails() {
+    const r = rng(12);
+    const n = this.phone ? 18 : 34;
+    for (let i = 0; i < n; i++) {
+      this.trails.push({ r: RINGS[1 + Math.floor(r() * (RINGS.length - 1))], a: r() * Math.PI * 2, v: (0.12 + r() * 0.18) * (r() < 0.5 ? -1 : 1), len: 0.12 + r() * 0.25, hot: r() < 0.4 });
+    }
+  }
+
+  // ─────────── towers ───────────
+  /** Draw every building the store holds. New towers rise; towers that gained a level grow. */
   sync(buildings: Building[], animate: boolean, me = this.me) {
     if (!this.ready) { this.pending = { b: buildings, animate, me }; return; }
     this.me = me;
@@ -373,85 +325,48 @@ export class RingScene {
     for (const b of buildings) {
       seen.add(b.id);
       const level = levelForUsd(b.claimedUsd);
-      const { tier } = homeLook(level);
-      const key = `home-${COLONY_KEY[b.district]}-${STYLE_KEY[b.style]}-${tier}`;
+      const key = `${b.district}-${b.style}-${floorsFor(level)}`;
       const mine = !!me && b.owner.toLowerCase() === me.toLowerCase();
       let h = this.homes.get(b.id);
-      if (h && h.key !== key) { h.sprite.texture = this.tex[key] ?? h.sprite.texture; this.anchorTo(h.sprite, key); h.key = key; }
+      if (h && h.key !== key) {
+        const tx = this.towerTex(b.district, b.style, floorsFor(level));
+        h.sprite.texture = tx.t;
+        h.sprite.anchor.set(tx.ax, tx.ay);
+        h.key = key;
+      }
       if (!h) {
-        const s = this.spr(key, 0.5) ?? this.spr(`home-${COLONY_KEY[b.district]}-villa-s`, 0.5);
-        if (!s) continue;
+        const tx = this.towerTex(b.district, b.style, floorsFor(level));
+        const s = new Sprite(tx.t);
+        s.anchor.set(tx.ax, tx.ay);
         const p = plotScreen(b.district, b.plot);
         h = { id: b.id, sprite: s, x: p.x, y: p.y, level, key, rise: animate && !this.reduced ? 0 : 1, bump: 0, mine };
         this.add(s, p.x, p.y);
         this.homes.set(b.id, h);
-        if (animate && !this.reduced) this.dust(p.x, p.y);
+        if (animate && !this.reduced) this.ripple(p.x, p.y, INK[b.district]);
       } else if (level > h.level && animate && !this.reduced) {
         h.bump = 1;
-        this.sparkle(h.x, h.y - 70, 0xfff2c8, 22);
+        this.sparkle(h.x, h.y - 70, INK[b.district], 22);
       }
       h.level = level;
       h.mine = mine;
       this.applyHome(h);
     }
     for (const [id, h] of this.homes) if (!seen.has(id)) { h.sprite.destroy(); this.homes.delete(id); }
-    this.refreshFill(buildings);
     this.drawMine();
-    if (this.theme === "dark") this.lights(true);
+    this.lights();
     if (this.selected) this.placeSel(this.selected);
   }
 
-  private anchorTo(s: Sprite, key: string) {
-    const m = this.meta[key];
-    if (m) s.anchor.set(m.ax / m.w, m.ay / m.h);
-  }
-
   private applyHome(h: Home) {
-    const { grow } = homeLook(h.level);
     const e = h.rise < 1 ? 1 - Math.pow(1 - h.rise, 3) : 1;
     const b = h.bump > 0 ? 1 + Math.sin(h.bump * Math.PI) * 0.08 : 1;
-    h.sprite.scale.set(0.5 * grow * (0.6 + 0.4 * e), 0.5 * grow * e * b);
+    h.sprite.scale.set(0.5 * (0.7 + 0.3 * e), 0.5 * e * b);
     h.sprite.alpha = Math.min(1, 0.3 + e);
-  }
-
-  /** Free plots near each colony's edge get young trees, so a colony always looks finished. */
-  private refreshFill(buildings: Building[]) {
-    this.fillTrees.forEach((s) => s.destroy());
-    this.fillTrees = [];
-    const names = this.treeNames();
-    if (!names.length) return;
-    const count = COLONY_POS.map(() => 0);
-    for (const b of buildings) count[b.district] = Math.max(count[b.district], b.plot + 1);
-    const r = rng(41);
-    // garden lanes inside the built town: an olive or cypress at every other lane crossing
-    COLONY_POS.forEach(([cx, cy], c) => {
-      if (!count[c]) return;
-      const [ex, ey] = plotAt(c, count[c] - 1), reach = Math.hypot(ex - cx, ey - cy) + 0.5;
-      const ox = Math.round(cx), oy = Math.round(cy);
-      for (let x = -Math.ceil(reach); x <= reach; x += BLOCK) for (let y = -Math.ceil(reach); y <= reach; y += BLOCK) {
-        const gx = ox + Math.round(x / BLOCK) * BLOCK, gy = oy + Math.round(y / BLOCK) * BLOCK;
-        if (Math.hypot(gx - cx, gy - cy) > reach || Math.hypot(gx - cx, gy - cy) < LANDMARK_CLEAR) continue;
-        const t = territory(gx, gy);
-        if (t.c !== c || t.margin < BELT || ((gx + gy) / BLOCK) % 2) continue;
-        const q = iso(gx * P, gy * P), s = this.spr(names[Math.floor(r() * names.length)], 0.26 + r() * 0.06);
-        if (!s) continue;
-        this.add(s, q.x, q.y);
-        this.fillTrees.push(s);
-      }
-    });
-    COLONY_POS.forEach((_, c) => {
-      for (let p = count[c]; p < count[c] + 40; p += 3) {
-        const q = plotScreen(c, p), s = this.spr(names[Math.floor(r() * names.length)], 0.28 + r() * 0.08);
-        if (!s) continue;
-        this.add(s, q.x, q.y);
-        this.fillTrees.push(s);
-      }
-    });
   }
 
   private drawMine() {
     const g = this.mineRings.clear();
-    for (const h of this.homes.values()) if (h.mine) g.ellipse(h.x, h.y - 6, 48, 24).stroke({ width: 3, color: 0xf0d79c, alpha: 0.9 });
+    for (const h of this.homes.values()) if (h.mine) g.ellipse(h.x, h.y - 6, 40, 20).stroke({ width: 3, color: WARM, alpha: 0.95 });
   }
 
   reset() {
@@ -460,12 +375,11 @@ export class RingScene {
   }
 
   // ─────────── effects ───────────
-  private dust(x: number, y: number) {
+  private ripple(x: number, y: number, color: number) {
     const g = new Graphics();
-    for (let i = 0; i < 10; i++) g.circle((Math.random() - 0.5) * 70, (Math.random() - 0.5) * 20, 10 + Math.random() * 14).fill({ color: 0xf5f1e6, alpha: 0.55 });
-    g.position.set(x, y - 10);
+    g.position.set(x, y);
     this.fxLayer.addChild(g);
-    this.fx.push({ o: g, t: 0, life: 1.4, step: (o, p) => { o.scale.set(1 + p * 1.2); o.alpha = 1 - p; o.y = y - 10 - p * 20; } });
+    this.fx.push({ o: g, t: 0, life: 1.2, step: (o, q) => { (o as Graphics).clear().ellipse(0, 0, 20 + q * 90, 10 + q * 45).stroke({ width: 3 * (1 - q) + 1, color, alpha: 0.9 * (1 - q) }); } });
   }
 
   private sparkle(x: number, y: number, color: number, n: number) {
@@ -473,38 +387,50 @@ export class RingScene {
     const c = new Container();
     const parts: { g: Graphics; vx: number; vy: number }[] = [];
     for (let i = 0; i < n; i++) {
-      const g = new Graphics().star(0, 0, 4, 5, 2).fill(color);
+      const g = new Graphics().rect(-1.5, -6, 3, 12).fill(i % 3 ? color : 0xffffff);
       c.addChild(g);
-      parts.push({ g, vx: (Math.random() - 0.5) * 160, vy: -40 - Math.random() * 140 });
+      parts.push({ g, vx: (Math.random() - 0.5) * 160, vy: -60 - Math.random() * 160 });
     }
     c.position.set(x, y);
     this.fxLayer.addChild(c);
-    this.fx.push({ o: c, t: 0, life: 1.6, step: (o, p) => { parts.forEach((q) => { q.g.position.set(q.vx * p, q.vy * p + 120 * p * p); q.g.rotation = p * 6; }); o.alpha = 1 - p; } });
+    this.fx.push({ o: c, t: 0, life: 1.4, step: (o, p) => { parts.forEach((q) => { q.g.position.set(q.vx * p, q.vy * p + 120 * p * p); }); o.alpha = 1 - p; } });
   }
 
+  /** A pulse wave over a district, and a comet down its avenue from the Core. */
   private pulse(c: number) {
-    const p = colonyScreen(c);
+    const p = colonyScreen(c), col = INK[c];
     const g = new Graphics();
     g.position.set(p.x, p.y);
     this.fxLayer.addChild(g);
-    this.fx.push({ o: g, t: 0, life: 2.2, step: (o, q) => { (o as Graphics).clear().ellipse(0, 0, 80 + q * 520, 40 + q * 260).stroke({ width: 6 * (1 - q) + 1, color: 0xfff1cf, alpha: 0.9 * (1 - q) }); } });
-    this.sparkle(p.x, p.y - 140, 0xfff1cf, 40);
+    this.fx.push({ o: g, t: 0, life: 2.4, step: (o, q) => { const gg = (o as Graphics).clear(); for (let k = 0; k < 3; k++) { const u = Math.max(0, q - k * 0.15); gg.ellipse(0, 0, 80 + u * 620, 40 + u * 310).stroke({ width: 6 * (1 - u) + 1, color: k === 1 ? 0xffffff : col, alpha: 0.85 * (1 - u) }); } } });
+    this.sparkle(p.x, p.y - 300, col, 36);
   }
 
-  /** A purchase: the supply airship flies to the first colony; light pulses on every colony that got the token. */
+  /** A purchase: comets fly from the Core to every district that got its token, then pulse. */
   celebrate(colonies: number[]) {
     if (!this.ready || !colonies.length) return;
-    if (this.reduced || !this.tex.airship || this.ship) { colonies.forEach((c) => this.pulse(c)); return; }
-    const to = colonyScreen(colonies[0]);
-    const s = this.spr("airship", 0.5)!;
-    s.anchor.set(0.5);
-    this.sky.addChild(s);
-    this.ship = { s, t: 0, from: { x: to.x - 2600, y: to.y - 1500 }, to: { x: to.x + 40, y: to.y - 260 }, done: () => colonies.forEach((c) => this.pulse(c)) };
+    if (this.reduced) { colonies.forEach((c) => this.pulse(c)); return; }
+    colonies.forEach((c, i) => {
+      const to = colonyScreen(c), col = INK[c];
+      const g = new Graphics();
+      this.fxLayer.addChild(g);
+      let fired = false;
+      this.fx.push({
+        o: g, t: -i * 0.25, life: 1.6, step: (o, q) => {
+          const e = 1 - Math.pow(1 - Math.max(0, q), 2.2);
+          const x = to.x * e, y = -420 * (1 - e) + to.y * e - Math.sin(e * Math.PI) * 260;
+          const gg = (o as Graphics).clear();
+          for (let k = 0; k < 8; k++) { const ee = Math.max(0, e - k * 0.025); gg.circle(to.x * ee, -420 * (1 - ee) + to.y * ee - Math.sin(ee * Math.PI) * 260, 14 - k * 1.5).fill({ color: k ? col : 0xffffff, alpha: 1 - k * 0.11 }); }
+          void x; void y;
+          if (q >= 0.98 && !fired) { fired = true; this.pulse(c); }
+        },
+      });
+    });
   }
 
   burstAt(id: number) {
     const h = this.homes.get(id);
-    if (h) this.sparkle(h.x, h.y - 80, 0xffd58a, 26);
+    if (h) this.sparkle(h.x, h.y - 80, WARM, 26);
   }
 
   setLeader(c: number) {
@@ -514,33 +440,33 @@ export class RingScene {
   private drawLeader() {
     const g = this.leaderGlow.clear();
     if (this.leader < 0) return;
-    const p = colonyScreen(this.leader);
-    g.ellipse(p.x, p.y, LANDMARK_CLEAR * P * 0.95, LANDMARK_CLEAR * P * 0.48).stroke({ width: 5, color: 0xf0d79c, alpha: 0.75 });
+    const p = colonyScreen(this.leader), r = LANDMARK_CLEAR * P;
+    g.ellipse(p.x, p.y, r, r / 2).stroke({ width: 6, color: WARM, alpha: 0.85 });
+    g.ellipse(p.x, p.y, r * 1.1, r * 0.55).stroke({ width: 2, color: WARM, alpha: 0.5 });
   }
 
+  /** Dark is the city at night (the default); light lifts it to a blue-hour dusk. */
   setTheme(theme: Theme) {
     this.theme = theme;
-    if (!this.ready && !this.app) return;
-    const m = this.night;
+    if (!this.app) return;
+    const m = this.day;
     m.reset();
-    if (theme === "dark") {
-      m.brightness(0.66, false);
-      m.tint(0x8fa2d6, true);
+    if (theme === "light") {
+      m.brightness(1.55, false);
+      m.saturate(-0.15, true);
       this.world.filters = [m];
-      if (this.backdrop) { this.backdrop.filters = [m]; }
+      this.bg.filters = [m];
     } else {
       this.world.filters = [];
-      if (this.backdrop) this.backdrop.filters = [];
+      this.bg.filters = [];
     }
-    this.lights(theme === "dark");
   }
-  private lights(on: boolean) {
-    this.glowLayer.removeChildren().forEach((c) => c.destroy());
-    if (!on) return;
+  /** Window glow at the foot of every tower (lit towers make a district shine at night). */
+  private lights() {
+    this.glowLayer.children.filter((c) => c.label === "towers").forEach((c) => c.destroy());
     const g = new Graphics();
-    for (const h of this.homes.values()) g.circle(h.x, h.y - 40, 26).fill({ color: 0xffc46b, alpha: 0.35 });
-    COLONY_POS.forEach((_, i) => { const p = colonyScreen(i); g.circle(p.x, p.y - 80, 120).fill({ color: 0xffd99a, alpha: 0.18 }); });
-    g.circle(0, -60, 240).fill({ color: 0xffe2b0, alpha: 0.2 });
+    g.label = "towers";
+    for (const h of this.homes.values()) g.circle(h.x, h.y - 18, 18).fill({ color: INK[DISTRICTS.findIndex((_, i) => h.key.startsWith(`${i}-`))] ?? WARM, alpha: 0.18 });
     this.glowLayer.addChild(g);
   }
 
@@ -551,7 +477,7 @@ export class RingScene {
   inscribe(at: { colony: number } | { home: number }, title: string, sub: string, color: string) {
     if (!this.inscriptionHost) return;
     let p: { x: number; y: number } | null = null;
-    if ("colony" in at) { const q = colonyScreen(at.colony); p = { x: q.x, y: q.y - 200 }; }
+    if ("colony" in at) { const q = colonyScreen(at.colony); p = { x: q.x, y: q.y - 480 }; }
     else { const h = this.homes.get(at.home); if (h) p = { x: h.x, y: h.y - 120 }; }
     if (!p) return;
     const el = document.createElement("div");
@@ -587,7 +513,7 @@ export class RingScene {
     this.fly = { x0: this.world.x, y0: this.world.y, s0: this.world.scale.x, x1: tx, y1: ty, s1: s, start: performance.now(), dur };
   }
   private home(instant = false) {
-    // the whole ring: all five towns in view, the Akropolis in the middle of the free area
+    // the whole grid: all five districts in view, the Core in the middle of the free area
     const w = this.host.clientWidth, h = this.host.clientHeight;
     const z = this.phone ? Math.min(0.13, w / 3000) : Math.max(0.1, Math.min(0.15, Math.min(w / 11600, h / 7000)));
     const dx = this.phone ? 0 : Math.min(140, w * 0.1);
@@ -619,7 +545,7 @@ export class RingScene {
   private placeSel(id: number) {
     const h = this.homes.get(id);
     if (!h) { this.selRing.visible = false; return; }
-    this.selRing.clear().ellipse(h.x, h.y - 6, 62, 31).stroke({ width: 4, color: 0xfff1cf }).ellipse(h.x, h.y - 6, 72, 36).stroke({ width: 1.5, color: 0xfff1cf, alpha: 0.6 });
+    this.selRing.clear().ellipse(h.x, h.y - 6, 54, 27).stroke({ width: 4, color: 0xffffff }).ellipse(h.x, h.y - 6, 64, 32).stroke({ width: 1.5, color: ICE, alpha: 0.7 });
     this.selRing.visible = true;
   }
 
@@ -682,27 +608,17 @@ export class RingScene {
     for (const h of this.homes.values()) {
       const s = h.sprite, w = s.width, hh = s.height;
       const left = h.x - w * s.anchor.x, top = h.y - hh * s.anchor.y;
-      if (p.x >= left + w * 0.12 && p.x <= left + w * 0.88 && p.y >= top + hh * 0.08 && p.y <= h.y + 10) {
+      if (p.x >= left && p.x <= left + w && p.y >= top && p.y <= h.y + 10) {
         if (!best || h.y > best.y) best = h;
       }
     }
     if (best) { this.select(best.id); this.cb.onSelect(best.id); return; }
     for (let i = 0; i < COLONY_POS.length; i++) {
       const q = colonyScreen(i);
-      if (Math.abs(p.x - q.x) < 260 && p.y > q.y - 420 && p.y < q.y + 160) { this.cb.onColony?.(i); return; }
+      if (Math.abs(p.x - q.x) < 260 && p.y > q.y - 460 && p.y < q.y + 160) { this.cb.onColony?.(i); return; }
     }
     this.select(null);
     this.cb.onSelect(null);
-  }
-
-  private layoutBackdrop() {
-    if (!this.backdrop) return;
-    const w = this.host.clientWidth, h = this.host.clientHeight, b = this.backdrop;
-    const s = Math.max(w / b.texture.width, (h * 0.42) / b.texture.height);
-    b.scale.set(s);
-    // keep the sky band shallow so it never covers the far towns
-    this.backdropTop = Math.min(0, h * 0.37 - b.texture.height * 0.69 * s); // 0.69: where the baked fade ends
-    b.position.set((w - b.texture.width * s) / 2, this.backdropTop);
   }
 
   // ─────────── loop ───────────
@@ -716,57 +632,28 @@ export class RingScene {
       this.world.scale.set(f.s0 + (f.s1 - f.s0) * e);
       if (p >= 1) this.fly = null;
     }
-    // the backdrop drifts slightly with the camera (parallax)
-    if (this.backdrop) {
-      // visible when looking at the whole ring, gone when close to the ground
-      const z = this.world.scale.x;
-      this.backdrop.alpha = Math.max(0, Math.min(1, (0.4 - z) / 0.2));
-      this.backdrop.y = this.backdropTop + Math.max(-140, Math.min(0, (this.world.y - this.host.clientHeight / 2) * 0.05)) - (1 - this.backdrop.alpha) * 60;
-    }
     for (const h of this.homes.values()) {
       if (h.rise < 1) { h.rise = Math.min(1, h.rise + dt / 1.1); this.applyHome(h); }
       if (h.bump > 0) { h.bump = Math.max(0, h.bump - dt / 0.6); this.applyHome(h); }
     }
-    if (!this.reduced) {
-      for (const tr of this.trees) tr.s.skew.x = Math.sin(t * 1.3 + tr.phase) * tr.amp;
-      for (const w of this.walkers) {
-        w.t += w.v * dt;
-        if (w.t >= 1) { w.t = 0; const a = w.a; w.a = w.b; w.b = a; }
-        const x = w.a.x + (w.b.x - w.a.x) * w.t, y = w.a.y + (w.b.y - w.a.y) * w.t;
-        w.s.position.set(x, y);
-        w.s.zIndex = y;
-        w.s.scale.x = (w.b.x < w.a.x ? -1 : 1) * Math.abs(w.s.scale.y);
-      }
-      for (const c of this.clouds) {
-        c.s.x += c.v * dt; c.sh.x += c.v * dt;
-        if (c.s.x > 4200) { c.s.x -= 8400; c.sh.x -= 8400; }
-      }
-      for (const b of this.birds) {
-        b.x += b.v * dt;
-        if (b.x > 3200) b.x = -3200;
-        const f = Math.sin(t * 7 + b.ph) * 7;
-        b.g.clear().moveTo(-12, f).quadraticCurveTo(-5, -3, 0, 0).quadraticCurveTo(5, -3, 12, f).stroke({ width: 2.2, color: 0xffffff, alpha: 0.9 });
-        b.g.position.set(b.x, b.y + Math.sin(t * 0.6 + b.ph) * 14);
+    // light trails racing round the ring roads
+    const g = this.trailG.clear();
+    for (const tr of this.trails) {
+      if (!this.reduced) tr.a += tr.v * dt;
+      const seg = 10, col = tr.hot ? WARM : ICE;
+      for (let k = 0; k < seg; k++) {
+        const a0 = tr.a - Math.sign(tr.v) * tr.len * (k / seg), a1 = tr.a - Math.sign(tr.v) * tr.len * ((k + 1) / seg);
+        g.moveTo(Math.cos(a0) * tr.r, (Math.sin(a0) * tr.r) / 2).lineTo(Math.cos(a1) * tr.r, (Math.sin(a1) * tr.r) / 2).stroke({ width: 9 - k * 0.7, color: k === 0 ? 0xffffff : col, alpha: 0.9 - k * 0.08 });
       }
     }
-    if (this.ship) {
-      const sh = this.ship;
-      sh.t += dt / 5;
-      const u = Math.min(1, sh.t), e = 1 - Math.pow(1 - u, 2.4);
-      sh.s.position.set(sh.from.x + (sh.to.x - sh.from.x) * e, sh.from.y + (sh.to.y - sh.from.y) * e + Math.sin(t * 2) * 6);
-      if (u >= 1) {
-        sh.done();
-        const s = sh.s;
-        this.ship = null;
-        this.fx.push({ o: s, t: 0, life: 3, step: (o, p) => { o.x += 260 * dt * (1 + p * 3); o.y -= 120 * dt * (1 + p * 3); o.alpha = 1 - p; } });
-      }
-    }
+    // beacons breathe; the leader's breathes faster
+    this.beacons.forEach((b, i) => { b.alpha = 0.75 + Math.sin(t * (i === this.leader ? 3 : 1.4) + i) * 0.25; });
     for (let i = this.fx.length - 1; i >= 0; i--) {
       const f = this.fx[i];
       f.t += dt;
-      const p = Math.min(1, f.t / f.life);
+      const p = Math.min(1, Math.max(0, f.t) / f.life);
       f.step(f.o, p);
-      if (p >= 1) { f.o.destroy({ children: true }); this.fx.splice(i, 1); }
+      if (f.t >= f.life) { f.o.destroy({ children: true }); this.fx.splice(i, 1); }
     }
     // labels and inscriptions follow their places
     const W = this.host.clientWidth, H = this.host.clientHeight, top = W < 700 ? 230 : 190, zoom = this.world.scale.x;

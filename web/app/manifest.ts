@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: GAME.name,
     short_name: GAME.name,
-    description: "Found a home in the colonies of the ring above Elysium and earn Montra's top tokens.",
+    description: "Build a tower in RESONANCE, a city on Sonic, and earn your district's token.",
     start_url: "/",
     display: "standalone",
     background_color: "#14252d",

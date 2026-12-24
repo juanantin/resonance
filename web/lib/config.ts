@@ -1,26 +1,27 @@
-// Static facts about ELYSION: five colonies on the inner surface of an orbital ring above
-// Elysium, each earning one of Montra's top tokens. $ELYSION launches on Montra; the creator side
-// of its pool's fee is the city tax. Contract addresses are filled in after the launch.
+// Static facts about RESONANCE: a city on Sonic built along sound-wave rings around the Core.
+// Five districts, each earning one token. $RESONANCE launches on Bullshot (Uniswap v3 pool, 1%
+// fee); the creator's 0.6% of every trade is the city tax, paid in S. Contract addresses are
+// filled in after the launch.
 
 /** The game's name, ticker and words for a building. Change them here and the whole site follows.
- *  (The NFT's name "ELYSION" and symbol HOME are strings in src/ElysionNFT.sol.) */
+ *  (The NFT's name "RESONANCE" and symbol TOWER are strings in src/ResonanceNFT.sol.) */
 export const GAME = {
-  name: "ELYSION",
+  name: "RESONANCE",
   /** Shown as $TICKER. */
-  ticker: "ELYSION",
-  tagline: "Colonies of the ring above Elysium",
-  building: "home",
-  buildings: "homes",
+  ticker: "RESONANCE",
+  tagline: "A city that runs at the speed of Sonic",
+  building: "tower",
+  buildings: "towers",
   /** Social handle of the in-game news account. */
-  news: "@oracle.elysion",
+  news: "@livewire.resonance",
   /** The official X account (linked in the header), once there is one. */
   x: null as string | null,
   xHandle: null as string | null,
 };
 export const TICKER = `$${GAME.ticker}`;
 
-/** A colony on the ring. A colony sets a home's plot, its team in the weekly Games and the token
- *  it earns. (Kept as "District" in code: the contracts call it a district.) */
+/** A district of the city. It sets a tower's plot, its team in the weekly Race and the token it
+ *  earns. (Kept as "District" in code; the site types call it `city`.) */
 export type DistrictId = 0 | 1 | 2 | 3 | 4;
 
 export interface District {
@@ -41,23 +42,23 @@ export interface District {
   handle: string;
 }
 
-// Index order matches the contracts (Heliopolis 0 … Thalassa 4). Styles are the same three
-// shapes everywhere (the NFT draws them): villa, tower (observatory dome), temple.
-const STYLES: [string, string, string] = ["Villa", "Tower", "Temple"];
+// Index order matches the contracts (Velocity 0 ... Frequency 4). Styles are the same three
+// shapes everywhere: spire, stack, dome.
+const STYLES: [string, string, string] = ["Spire", "Stack", "Dome"];
 export const DISTRICTS: District[] = [
-  { id: 0, city: "Heliopolis", role: "Sunlit terraces around the solar monument", crew: "The Heliads", handle: "@heliads", earns: 0, landmark: "Solar monument", colour: "#c9a96a", light: "#f4ead6", dark: "#8a6d33", styles: STYLES },
-  { id: 1, city: "Astropolis", role: "Observatories and astronomical towers", crew: "The Watchers", handle: "@watchers", earns: 2, landmark: "Observatory", colour: "#8e97b8", light: "#e6e8f1", dark: "#5a6287", styles: STYLES },
-  { id: 2, city: "Neapolis", role: "Villas, courtyards and the public theatre", crew: "The Chorus", handle: "@chorus", earns: 4, landmark: "Theatre", colour: "#c08f7c", light: "#f3e6e0", dark: "#8a5a47", styles: STYLES },
-  { id: 3, city: "Kallipolis", role: "Botanical gardens and sculpture walks", crew: "The Gardeners", handle: "@gardeners", earns: 3, landmark: "Glasshouse", colour: "#7f9f82", light: "#e5eee5", dark: "#4d6b50", styles: STYLES },
-  { id: 4, city: "Thalassa", role: "Canals and coastal terraces on the lake", crew: "The Tides", handle: "@tides", earns: 1, landmark: "Lake temple", colour: "#6fa3a8", light: "#e1eff0", dark: "#3f7176", styles: STYLES },
+  { id: 0, city: "Velocity", role: "The fast lane: light trails and racing spires", crew: "The Racers", handle: "@racers", earns: 4, landmark: "Launch tower", colour: "#ff7a3d", light: "#ffe2d4", dark: "#a8431a", styles: STYLES },
+  { id: 1, city: "Echo", role: "Glass towers that answer every block", crew: "The Echoes", handle: "@echoes", earns: 1, landmark: "Mirror dome", colour: "#8fd3ff", light: "#e1f4ff", dark: "#2f7fae", styles: STYLES },
+  { id: 2, city: "Harmonic", role: "Warm stacks tuned to the same note", crew: "The Choir", handle: "@choir", earns: 2, landmark: "Tuning fork", colour: "#ffb36b", light: "#fff0de", dark: "#a8641f", styles: STYLES },
+  { id: 3, city: "Pulse", role: "The heartbeat district by the Core", crew: "The Pulse", handle: "@pulse", earns: 0, landmark: "Beacon", colour: "#3d8bff", light: "#dde9ff", dark: "#1f4fa8", styles: STYLES },
+  { id: 4, city: "Frequency", role: "Antennas tuned to the far bands", crew: "The Signal", handle: "@signal", earns: 3, landmark: "Antenna array", colour: "#c7a6ff", light: "#efe6ff", dark: "#6b4fae", styles: STYLES },
 ];
 
-/** The token colony `d` earns. */
+/** The token district `d` earns. */
 export function cityToken(d: District): TokenId {
   return d.earns;
 }
 
-/** A reward token: one of Montra's top tokens, each earned by one colony. */
+/** A reward token, each earned by one district. */
 export type TokenId = 0 | 1 | 2 | 3 | 4;
 
 export interface RewardToken {
@@ -68,17 +69,18 @@ export interface RewardToken {
   /** Darker ink for the light theme. */
   colourLight: string;
   tokenAddress: `0x${string}`;
-  /** What its Montra pool is paired with (MONTRA and BLOB trade against KNTQ). */
-  pair: "HYPE" | "KNTQ";
+  /** Its pool (Shadow concentrated liquidity) is against wS or USDC. */
+  pair: "S" | "USDC";
 }
 
-// Order matches the vault's token list. Picked by Juan (Nov 2026).
+// Order matches the vault's token list. PLACEHOLDERS until Juan picks the five (Dec 2026): the
+// Sonic tokens with the deepest concentrated-liquidity pools against wS. wS is kept as S.
 export const TOKENS: RewardToken[] = [
-  { id: 0, token: "MONTRA", symbol: "MONTRA", colour: "#d8c08a", colourLight: "#8a6d33", tokenAddress: "0x063f7cc5339f92a5fd7baf3d22233044fda1f327", pair: "KNTQ" },
-  { id: 1, token: "LiquidV", symbol: "LiquidV", colour: "#8fc3c8", colourLight: "#3f7176", tokenAddress: "0xd12609ddb1cd18280c7c14fb2cb5091cfea37f2d", pair: "HYPE" },
-  { id: 2, token: "EACCAT", symbol: "EACCAT", colour: "#aab2d2", colourLight: "#5a6287", tokenAddress: "0x32193afd14c53f12c45a4c04eca9f7ba98e3ec71", pair: "HYPE" },
-  { id: 3, token: "CHAMELEON", symbol: "CHAMELEON", colour: "#9fbd9f", colourLight: "#4d6b50", tokenAddress: "0xd662d66ec991a3eae4ecbda34327264c53d4cf38", pair: "HYPE" },
-  { id: 4, token: "BLOB", symbol: "BLOB", colour: "#d6aa98", colourLight: "#8a5a47", tokenAddress: "0x547a2a9c5af6e4372ead794e80eaf3f42dbbaaac", pair: "KNTQ" },
+  { id: 0, token: "S", symbol: "wS", colour: "#eef2fb", colourLight: "#3b4256", tokenAddress: "0x039e2fB66102314Ce7b64Ce5Ce3E5183bc94aD38", pair: "S" },
+  { id: 1, token: "USDC", symbol: "USDC", colour: "#6aa8ff", colourLight: "#1f5fbf", tokenAddress: "0x29219dd400f2Bf60E5a23d13Be72B486D4038894", pair: "S" },
+  { id: 2, token: "WETH", symbol: "WETH", colour: "#a8b4ff", colourLight: "#4a57b8", tokenAddress: "0x50c42dEAcD8Fc9773493ED674b675bE577f2634b", pair: "S" },
+  { id: 3, token: "stS", symbol: "stS", colour: "#7fe3d0", colourLight: "#1f8a76", tokenAddress: "0xE5DA20F15420aD15DE0fa650600aFc998bbE3955", pair: "S" },
+  { id: 4, token: "SHADOW", symbol: "SHADOW", colour: "#ffb36b", colourLight: "#a8641f", tokenAddress: "0x3333b97138D4b086720b5aE8A7844b1345a33333", pair: "S" },
 ];
 
 export const MAX_BUILDINGS = 3000;
@@ -93,19 +95,19 @@ export const TIERS = [
 
 /** The real city, filled in after the launch. While `vault` is null the site shows the preview
  *  with sample data (or, with PRELAUNCH, an empty closed city). */
-export const LIVE: { vault: `0x${string}` | null; elysion: `0x${string}` | null } = {
+export const LIVE: { vault: `0x${string}` | null; resonance: `0x${string}` | null } = {
   vault: null,
-  elysion: null,
+  resonance: null,
 };
-/** A rehearsal city on Elysium (test token), opened with /?city=rehearsal. None yet. */
-export const REHEARSAL: { vault: `0x${string}`; elysion: `0x${string}` } | null = null;
-export const ELYSION_ADDRESS = LIVE.elysion;
+/** A rehearsal city on Sonic (test token), opened with /?city=rehearsal. None yet. */
+export const REHEARSAL: { vault: `0x${string}`; resonance: `0x${string}` } | null = null;
+export const RESONANCE_ADDRESS = LIVE.resonance;
 /** Launch day only: show an empty, closed city instead of the sample-data preview. */
 export const PRELAUNCH = false;
-/** The city tax is paid in the asset $ELYSION is paired with on Montra: native HYPE. */
-export const INCOME = { symbol: "HYPE", tokenAddress: null as `0x${string}` | null };
-export const GAS_SYMBOL = "HYPE";
-export const MONTRA_URL = "https://montramarkets.xyz";
+/** The city tax: the creator's share of $RESONANCE's fees, collected as wS and unwrapped to S. */
+export const INCOME = { symbol: "S", tokenAddress: null as `0x${string}` | null };
+export const GAS_SYMBOL = "S";
+export const LAUNCHPAD = { name: "Bullshot", url: "https://pad.bullshot.io" };
 
 export function usdForBuilding(id: number, earlyBird: boolean): number {
   if (earlyBird && id <= EARLY_BIRD_UNITS) return EARLY_BIRD_USD;

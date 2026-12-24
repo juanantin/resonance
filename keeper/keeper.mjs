@@ -1,18 +1,17 @@
-// Resonance keeper (ported from VICE's, which ran its launched city): the regular housekeeping
+// RESONANCE keeper (ported from VICE's, which ran its launched city): the regular housekeeping
 // that keeps the city running. Everything it does, anyone may do; the keeper wallet has no
-// special rights and only needs a little HYPE for gas. Each action is simulated first and only
+// special rights and only needs a little S for gas. Each action is simulated first and only
 // sent when it would do something.
 //
-//   1. claim $RESONANCE's creator fees from Montra (the city tax, in HYPE);
-//   2. claim the HYPE that reward tokens paying their holders owe the vault (more city tax);
-//   3. settle the week after the Sunday deadline (and the early bird when it ends);
-//   4. request a buy (one order; the vault enforces sizes, spacing and the 4% price check);
+//   1. collect $RESONANCE's creator fees from Bullshot (the city tax, in S; token-side fees burned);
+//   2. settle the week after the Sunday deadline (and the early bird when it ends);
+//   3. request a buy (one order; the vault enforces sizes, spacing and the 4% price check);
 //      after 24h without buys the vault's scheduler rests until someone calls requestBuy;
-//   5. pay the ops share out once it is worth it.
-//   (If the price oracle has a poke() to refresh a stored reference, it is called first.)
+//   4. pay the ops share out once it is worth it.
+//   Prices need no keeper on Sonic: the pools keep their own history.
 //
 // Env: KEEPER_PRIVATE_KEY (secret), RESONANCE_VAULT (or the LIVE vault in web/lib/config.ts),
-//      ELYSIUM_RPC (optional), DRY_RUN=1 to only report.
+//      SONIC_RPC (optional), DRY_RUN=1 to only report.
 // The private key is read from the environment only; it is never printed or stored.
 
 import { readFileSync } from "node:fs";
@@ -20,10 +19,10 @@ import { createPublicClient, createWalletClient, defineChain, formatUnits, http,
 import { privateKeyToAccount } from "viem/accounts";
 
 const chain = defineChain({
-  id: 99901,
-  name: "Elysium",
-  nativeCurrency: { name: "HYPE", symbol: "HYPE", decimals: 18 },
-  rpcUrls: { default: { http: [process.env.ELYSIUM_RPC || "https://rpc.elysium.kinetiq.xyz"] } },
+  id: 146,
+  name: "Sonic",
+  nativeCurrency: { name: "Sonic", symbol: "S", decimals: 18 },
+  rpcUrls: { default: { http: [process.env.SONIC_RPC || "https://rpc.soniclabs.com"] } },
 });
 
 const vaultAbi = parseAbi([
@@ -41,7 +40,7 @@ const vaultAbi = parseAbi([
   "function requestBuy() returns (bool)",
   "function payOps()",
 ]);
-const oracleAbi = parseAbi(["function poke()", "function incomeUsd() view returns (uint256)"]);
+const oracleAbi = parseAbi(["function incomeUsd() view returns (uint256)"]);
 
 /** Pay the ops share once it is worth at least this much (USD). */
 const OPS_MIN_USD = Number(process.env.OPS_MIN_USD || 25);
@@ -84,8 +83,8 @@ async function main() {
   const o = { address: oracle, abi: oracleAbi };
   if (account) {
     const gas = await pub.getBalance({ address: account.address });
-    log(`keeper ${account.address} has ${formatUnits(gas, 18)} HYPE for gas`);
-    if (gas < 10n ** 16n) log("WARNING: keeper is low on HYPE; top it up.");
+    log(`keeper ${account.address} has ${formatUnits(gas, 18)} S for gas`);
+    if (gas < 10n ** 16n) log("WARNING: keeper is low on S; top it up.");
   }
 
   /** Simulate, then send only if the call would succeed (and `want` says it is useful). */
@@ -114,12 +113,8 @@ async function main() {
   const block = await pub.getBlock();
   const now = Number(block.timestamp);
 
-  // 0. Oracle reference, if this oracle keeps one (an oracle without poke() just skips).
-  await act("poke oracle", o, "poke");
-
-  // 1. Creator fees from Montra, 2. holder rewards of the tokens the vault holds.
+  // 1. Creator fees from Bullshot (through the relay).
   await act("collect creator fees", v, "collectCreatorFees", (amount) => amount > 0n);
-  await act("claim holder rewards", v, "claimHolderRewards", (amount) => amount > 0n);
 
   // 3. Settlement.
   const [weekEnd, ebEnd, ebDone] = await Promise.all([
@@ -136,13 +131,13 @@ async function main() {
   else if (paused > now) log(`buy: paused after a rejected order until ${new Date(paused * 1000).toISOString()}`);
   else await act("buy", v, "requestBuy", (bought) => bought === true);
 
-  // 5. Ops share (in HYPE).
-  const [opsFunds, hypeUsd] = await Promise.all([
+  // 4. Ops share (in S).
+  const [opsFunds, sUsd] = await Promise.all([
     pub.readContract({ ...v, functionName: "opsFunds" }),
     pub.readContract({ ...o, functionName: "incomeUsd" }),
   ]);
-  const opsUsd = Number(formatUnits(opsFunds, 18)) * Number(formatUnits(hypeUsd, 18));
-  log(`ops share waiting: ${formatUnits(opsFunds, 18)} HYPE (~$${opsUsd.toFixed(2)})`);
+  const opsUsd = Number(formatUnits(opsFunds, 18)) * Number(formatUnits(sUsd, 18));
+  log(`ops share waiting: ${formatUnits(opsFunds, 18)} S (~$${opsUsd.toFixed(2)})`);
   if (opsUsd >= OPS_MIN_USD) await act("pay ops", v, "payOps");
 }
 

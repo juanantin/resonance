@@ -18,17 +18,17 @@ import Guide from "./Guide";
 import WhitePaper from "./WhitePaper";
 import { BuildTab, MyPalazzoTab, RankingsTab, SindacoTab, TreasuryTab } from "./Panels";
 import { DistrictId } from "../lib/config";
-import { DISTRICTS, GAME, LIVE, MAX_BUILDINGS, MONTRA_URL, PRELAUNCH, TICKER } from "../lib/config";
+import { DISTRICTS, GAME, LIVE, MAX_BUILDINGS, LAUNCHPAD, PRELAUNCH, TICKER } from "../lib/config";
 import { getCity, onCityEvent, setLive, setMode, settleIfDue, tick, ui, useCity } from "../lib/store";
 
 const TABS = [
-  { key: "mine", label: "My Homes", title: "My Homes", icon: "home" },
-  { key: "feed", label: "Oracle", title: "The Oracle", icon: "eye" },
-  { key: "build", label: "Found", title: "Found a Home", icon: "plus" },
-  { key: "rank", label: "The Games", title: "The Games", icon: "laurel" },
+  { key: "mine", label: "My Towers", title: "My Towers", icon: "home" },
+  { key: "feed", label: "Live", title: "Live wire", icon: "eye" },
+  { key: "build", label: "Build", title: "Build a Tower", icon: "plus" },
+  { key: "rank", label: "The Race", title: "The Race", icon: "laurel" },
   { key: "treasury", label: "Treasury", title: "The Treasury", icon: "coins" },
-  { key: "paper", label: "Laws", title: "The Laws", icon: "laws" },
-  { key: "sindaco", label: "Akropolis", title: "The Akropolis", icon: "temple" },
+  { key: "paper", label: "Manifesto", title: "Manifesto", icon: "laws" },
+  { key: "sindaco", label: "The Core", title: "The Core", icon: "temple" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -128,7 +128,7 @@ function Game() {
           <span className="brand-emblem"><Rosette size={40} /></span>
           <span className="brand-word">
             <span className="brand-name">{GAME.name}</span>
-            <span className="brand-tag">Colonies of the Ring · on Montra</span>
+            <span className="brand-tag">{GAME.tagline} · on {LAUNCHPAD.name}</span>
           </span>
         </div>
         <div className="chips">
@@ -146,18 +146,18 @@ function Game() {
             </button>
           </span>
           <span className="chip-pair">
-            <a className="chip" href={MONTRA_URL} target="_blank" rel="noreferrer">Montra <Icon name="ext" size={13} /></a>
-            <a className="chip" href="https://elysium.kinetiq.xyz" target="_blank" rel="noreferrer">Elysium <Icon name="ext" size={13} /></a>
+            <a className="chip" href={LAUNCHPAD.url} target="_blank" rel="noreferrer">{LAUNCHPAD.name} <Icon name="ext" size={13} /></a>
+            <a className="chip" href="https://sonicscan.org" target="_blank" rel="noreferrer">Sonic <Icon name="ext" size={13} /></a>
           </span>
           {GAME.x && (
             <a className="chip" href={GAME.x} target="_blank" rel="noreferrer" aria-label={`${GAME.name} on X`}>X <Icon name="ext" size={13} /></a>
           )}
         </div>
-        <section className="statbar glass" aria-label="The ring today">
-          <div className="sb"><Icon name="home" /><span><small>Homes</small><b>{city.buildings.length.toLocaleString()} <em>/ {MAX_BUILDINGS.toLocaleString()}</em></b><i className="sb-bar"><i style={{ width: `${(city.buildings.length / MAX_BUILDINGS) * 100}%` }} /></i></span></div>
-          <div className="sb"><Icon name="coins" /><span><small>Tax collected</small><b>{compact(city.totalTax)} <em>HYPE</em></b></span></div>
+        <section className="statbar glass" aria-label="The city today">
+          <div className="sb"><Icon name="home" /><span><small>Towers</small><b>{city.buildings.length.toLocaleString()} <em>/ {MAX_BUILDINGS.toLocaleString()}</em></b><i className="sb-bar"><i style={{ width: `${(city.buildings.length / MAX_BUILDINGS) * 100}%` }} /></i></span></div>
+          <div className="sb"><Icon name="coins" /><span><small>Tax collected</small><b>{compact(city.totalTax)} <em>S</em></b></span></div>
           <div className="sb"><Icon name="cube" /><span><small>Supply runs</small><b>{city.totalPurchases.toLocaleString()}</b></span></div>
-          <div className="sb"><Icon name="laurel" /><span><small>Leads the Games</small><b>{leader ? leader.city : "Tied"}</b></span></div>
+          <div className="sb"><Icon name="laurel" /><span><small>Leads the Race</small><b>{leader ? leader.city : "Tied"}</b></span></div>
           {/* Test mode is hidden: a triple click / tap here opens the test lab. */}
           <button className={`sb sb-mode ${city.mode === "testnet" || city.live ? "on" : ""}`} onClick={onModeChipClick} title={chainError() ?? undefined}>
             <span>
@@ -169,9 +169,9 @@ function Game() {
       </header>
 
       {/* Top centre: back to the whole ring. */}
-      <button className="ring-pill glass" onClick={() => window.dispatchEvent(new Event("resonance:ring"))}>
+      <button className="ring-pill glass" onClick={() => window.dispatchEvent(new Event("resonance:city"))}>
         <Icon name="ring" size={24} />
-        <span>The Whole Ring</span>
+        <span>The Whole Grid</span>
         <Icon name="chevron" size={16} />
       </button>
 

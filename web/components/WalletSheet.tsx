@@ -73,7 +73,7 @@ export default function WalletSheet() {
             <>
               <p>
                 Install a browser wallet such as <a href="https://rabby.io" target="_blank" rel="noreferrer">Rabby</a> or{" "}
-                <a href="https://metamask.io" target="_blank" rel="noreferrer">MetaMask</a>, add the Elysium network, then reload
+                <a href="https://metamask.io" target="_blank" rel="noreferrer">MetaMask</a>, add the Sonic network, then reload
                 this page.
               </p>
               <button className="btn primary wide" onClick={() => setOpen(false)}>OK</button>

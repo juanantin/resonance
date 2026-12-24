@@ -1,6 +1,6 @@
 // Preview ("unplugged") city state. Everything here is made-up sample data that behaves like
 // the real contracts, so the screens and the map can be designed before the testnet deploy.
-// When the contracts are live, this file is replaced by reads from Elysium via wagmi/viem.
+// When the contracts are live, this file is replaced by reads from Sonic via wagmi/viem.
 
 import { useSyncExternalStore } from "react";
 import { DISTRICTS, DistrictId, MAX_BUILDINGS, PRELAUNCH, TOKENS, TokenId, cityToken, levelForUsd, usdForBuilding } from "./config";
@@ -22,7 +22,7 @@ export interface Building {
   earlyBird: boolean;
   claimedUsd: number;
   pendingUsd: number;
-  /** Claimable amount of each reward token (MONTRA, LiquidV, EACCAT, CHAMELEON, BLOB), in whole tokens. */
+  /** Claimable amount of each reward token (in the vault's order), in whole tokens. */
   pendingTokens: number[];
   builtAt: number;
 }
@@ -30,7 +30,7 @@ export interface Building {
 export interface Purchase {
   at: number;
   token: TokenId;
-  amount: number; // income spent (HYPE)
+  amount: number; // income spent (S)
   tokens: number;
   usd: number;
 }
@@ -42,14 +42,14 @@ export interface ChainInfo {
   vault: `0x${string}`;
   nft: `0x${string}`;
   pricing: `0x${string}`;
-  elysion: `0x${string}`;
+  resonance: `0x${string}`;
   oracle: `0x${string}`;
   adapter: `0x${string}`;
   tokens: `0x${string}`[];
   gasBalance: number;
   vaultIncome: number;
   allowance: bigint;
-  elysionWei: bigint;
+  resonanceWei: bigint;
   quote: { id: number; usd: number; tokens: number; tokensWei: bigint } | null;
   quoteError: string | null;
   isEarlyBird: boolean;
@@ -93,10 +93,10 @@ export interface CityState {
   opsPaid: number;
   holdings: number[];
   incomeUsd: number;
-  elysionUsd: number;
+  resonanceUsd: number;
   tokenUsd: number[];
   approved: boolean;
-  elysionBalance: number;
+  resonanceBalance: number;
   live: boolean;
 }
 
@@ -147,15 +147,15 @@ function makeClosed(): CityState {
     opsPaid: 0,
     holdings: TOKENS.map(() => 0) as CityState["holdings"],
     incomeUsd: 0,
-    elysionUsd: 0,
+    resonanceUsd: 0,
     tokenUsd: TOKENS.map(() => 0) as CityState["tokenUsd"],
     approved: false,
-    elysionBalance: 0,
+    resonanceBalance: 0,
     live: false,
   };
 }
 
-const NOT_OPEN = "ELYSION isn't open yet: building and claiming start at launch.";
+const NOT_OPEN = "RESONANCE isn't open yet: building and claiming start at launch.";
 
 function makeInitial(): CityState {
   if (PRELAUNCH) return makeClosed();
@@ -235,10 +235,10 @@ function makeInitial(): CityState {
     opsPaid: 25.6,
     holdings: [480_000, 2_100_000, 7_000_000, 9_400_000, 11_800_000],
     incomeUsd: 62,
-    elysionUsd: 0.0000412,
+    resonanceUsd: 0.0000412,
     tokenUsd: [...sampleUsd],
     approved: false,
-    elysionBalance: 9_000_000,
+    resonanceBalance: 9_000_000,
     live: true,
   };
 }
@@ -344,7 +344,7 @@ export function quoteBuild(): { id: number; usd: number; tokens: number } {
   }
   const id = s.buildings.length + 1;
   const usd = usdForBuilding(id, PRELAUNCH); // before launch: the early-bird price #1 will open at
-  return { id, usd, tokens: s.elysionUsd > 0 ? Math.ceil(usd / s.elysionUsd) : 0 };
+  return { id, usd, tokens: s.resonanceUsd > 0 ? Math.ceil(usd / s.resonanceUsd) : 0 };
 }
 
 export async function approve() {
@@ -397,7 +397,7 @@ export function build(owner: string, district: DistrictId, style: 0 | 1 | 2, inv
     buildings,
     districtCount,
     newBuilds,
-    elysionBalance: owner === YOU ? s.elysionBalance - q.tokens : s.elysionBalance,
+    resonanceBalance: owner === YOU ? s.resonanceBalance - q.tokens : s.resonanceBalance,
   });
   emit({ type: "built", building: b });
   if (inviterB) emit({ type: "invited", building: inviterB });
@@ -472,7 +472,7 @@ export function tick() {
   } else {
     // An order: the residents' share is split across cities by building count (same value for
     // every building) and each city's part buys its own token; cities on one token share a swap.
-    const amount = 0.5 + Math.random() * 2.5; // HYPE
+    const amount = 0.5 + Math.random() * 2.5; // S
     const usd = amount * s.incomeUsd;
     const n = s.buildings.length || 1;
     const per = usd / n; // every building gets the same value

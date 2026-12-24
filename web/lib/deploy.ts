@@ -1,6 +1,6 @@
-// "Deploy test city": puts a complete Elysion on Elysium from the connected wallet, wired to
-// test tokens (tHYPE income, tMONTRA, tLiquidV, tEACCAT, tCHAMELEON, tNUM, tELYSION) and a
-// stand-in for Montra's fee hook.
+// "Deploy test city": puts a complete RESONANCE on Sonic from the connected wallet, wired to
+// test tokens (a test income token, five test reward tokens, tRESONANCE) and a stand-in for
+// Bullshot's fee collector.
 // Six wallet confirmations. Testnet only: it uses the test stand-ins from TestKit.
 
 import { parseEther, type Address } from "viem";
@@ -49,11 +49,10 @@ export async function deployTestCity(opts: DeployOptions, onStep: (i: number) =>
 
   onStep(0);
   const kit = await deploy(testKitAbi, testKitBytecode, []);
-  const [elysion, hype, hook, poolId, oracle, adapter, rewards] = await Promise.all([
-    read<Address>(kit, testKitAbi, "elysion"),
+  const [resonance, hype, collector, oracle, adapter, rewards] = await Promise.all([
+    read<Address>(kit, testKitAbi, "resonance"),
     read<Address>(kit, testKitAbi, "hype"),
-    read<Address>(kit, testKitAbi, "hook"),
-    read<`0x${string}`>(kit, testKitAbi, "POOL_ID"),
+    read<Address>(kit, testKitAbi, "collector"),
     read<Address>(kit, testKitAbi, "oracle"),
     read<Address>(kit, testKitAbi, "adapter"),
     read<readonly Address[]>(kit, testKitAbi, "rewardTokens"),
@@ -66,7 +65,7 @@ export async function deployTestCity(opts: DeployOptions, onStep: (i: number) =>
   const pricing = await deploy(pricingAbi, pricingBytecode, [me, oracle, BigInt(start), 300n, parseEther("40"), [parseEther("52"), parseEther("68"), parseEther("88"), parseEther("120")]]);
 
   onStep(2);
-  const nft = await deploy(nftAbi, nftBytecode, [elysion, pricing, me, DISTRICTS.length]);
+  const nft = await deploy(nftAbi, nftBytecode, [resonance, pricing, me, DISTRICTS.length]);
 
   onStep(3);
   const vault = await deploy(vaultAbi, vaultBytecode, [
@@ -74,19 +73,19 @@ export async function deployTestCity(opts: DeployOptions, onStep: (i: number) =>
       owner: me,
       nft,
       earlyBirdEnd: BigInt(start + 6 * 3600),
-      income: hype, // the city tax arrives in (test) HYPE
-      hook,
-      poolId,
+      income: hype, // the city tax arrives in a test income token (stands in for S)
+      collector,
+      feeToken: resonance,
       oracle,
       ops: me,
       weth: "0x0000000000000000000000000000000000000000",
       districts: DISTRICTS.length,
-      // One token per colony: Heliopolis tMONTRA, Astropolis tEACCAT, Neapolis tBLOB, Kallipolis tCHAMELEON, Thalassa tLiquidV.
+      // One token per district (test stand-ins, same order as the real list).
       cityTokens: DISTRICTS.map((d) => d.earns) as [number, number, number, number, number],
     },
     rewards,
     rewards.map(() => adapter),
-    // Test sizes in tHYPE ($62 each in the test feed): buy from 0.1 up to 10 per order.
+    // Test sizes in the test income token ($62 each in the test feed): buy from 0.1 up to 10 per order.
     { minOrder: parseEther("0.1"), maxOrder: parseEther("10"), minInterval: 600, rejectPause: 6 * 3600, maxDeviationBps: 400 },
   ]);
 
