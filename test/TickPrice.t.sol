@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
-import {TickPrice} from "../src/montra/TickPrice.sol";
+import {TickPrice} from "../src/libraries/TickPrice.sol";
 
 contract TickPriceHarness {
     function at(int24 t) external pure returns (uint160) {

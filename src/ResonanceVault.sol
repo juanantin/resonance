@@ -22,16 +22,13 @@ interface IWETH {
     function withdraw(uint256) external;
 }
 
-/// @notice Montra's LaunchHook on Elysium: holds each pool's creator-side fees (in the pool's
-///         quote asset) until the pool's recipient claims them.
-interface IMontraHook {
-    function claim(bytes32 poolId, address to) external returns (uint256 amount);
-}
-
-/// @notice A Montra launch token: tokens whose fees go to their holders pay them in the
-///         token's quote asset; a contract holder has to claim for itself.
-interface IMontraToken {
-    function claimRewards() external returns (uint256);
+/// @notice Bullshot's fee collector on Sonic. Every Bullshot launch's liquidity (a Uniswap v3
+///         position) is held there; `collectAll(token)` (anyone may call) collects the position's
+///         trading fees and pays the creator's share to the token's fee recipient, named at
+///         launch: this vault. Fees arrive in both pool assets: wS (from buys) and the token
+///         itself (from sells).
+interface IBullshotCollector {
+    function collectAll(address token) external;
 }
 
 /// @title ResonanceVault
@@ -39,16 +36,14 @@ interface IMontraToken {
 ///         70% for residents, 15% for the weekly street pool, 15% stays as income for
 ///         operations (paid only to the ops multisig).
 ///
-///         Each city earns one token, fixed at deploy (`cityToken`). Resonance on Montra:
-///         Heliopolis MONTRA, Astropolis EACCAT, Neapolis BLOB, Kallipolis CHAMELEON, Thalassa LiquidV.
+///         Each district earns one token, fixed at deploy (`cityToken`).
 ///
 ///         Income is one asset fixed at deploy: the chain's native coin (`income == address(0)`;
-///         Resonance on Montra: HYPE, the asset $RESONANCE is paired with) or an ERC-20.
-///         $RESONANCE's pool on Montra names this vault as the recipient of its creator side,
-///         so the creator share of every trading fee waits in Montra's LaunchHook for it;
-///         anyone can call collectCreatorFees() to pull it in. Reward tokens that pay their
-///         holders (in HYPE) can be claimed into the vault with claimHolderRewards(): that
-///         HYPE becomes new city tax.
+///         RESONANCE on Sonic: S) or an ERC-20. $RESONANCE is launched on Bullshot with this
+///         vault as its fee recipient, so the creator share of every trade waits in Bullshot's
+///         fee collector; anyone can call collectCreatorFees() to pull it in. The wS part is
+///         unwrapped to S and becomes city tax; the $RESONANCE part (fees on sells) is burned.
+///         Any S sent to the vault (e.g. Sonic's FeeM gas rebates) is city tax too.
 ///
 ///         If the income asset is also a reward token, "buying" it is a direct
 ///         allocation with no swap. The vault keeps reward tokens owed to buildings
@@ -100,10 +95,11 @@ contract ResonanceVault is IResonanceVault, Ownable2Step, ReentrancyGuard {
     /// Income asset: an ERC-20, or address(0) for the native coin.
     IERC20 public immutable income;
     uint8 public immutable incomeDecimals;
-    /// Montra LaunchHook holding $RESONANCE's creator-side fees (address(0) if not used).
-    IMontraHook public immutable hook;
-    /// $RESONANCE's Montra pool id (its creator side must name this vault as recipient).
-    bytes32 public immutable poolId;
+    /// Bullshot's fee collector holding $RESONANCE's creator-side fees (address(0) if not used).
+    IBullshotCollector public immutable collector;
+    /// $RESONANCE: fees paid in it are burned when collected.
+    IERC20 public immutable feeToken;
+    address internal constant DEAD = 0x000000000000000000000000000000000000dEaD;
     /// Index of the income asset among the reward tokens, or NO_TOKEN.
     uint8 public immutable incomeRewardIndex;
     uint8 public constant NO_TOKEN = type(uint8).max;
@@ -196,7 +192,7 @@ contract ResonanceVault is IResonanceVault, Ownable2Step, ReentrancyGuard {
     event EarlyBirdFinalized(uint256 buildings);
     event StreetWon(uint256 indexed week, uint8 winnersMask, uint256 amount, uint256 buildings);
     event WeekSettled(uint256 indexed week, uint256 nextDeadline);
-    event HolderRewardsClaimed(uint8 indexed token, uint256 amount);
+    event TokenFeesBurned(uint256 amount);
     event Claimed(uint256 indexed id, address indexed owner, uint8 indexed token, uint256 amount, uint256 usd);
     event ClaimSkipped(address indexed owner, uint8 indexed token, uint256 amount);
     event OpsPaid(address indexed ops, uint256 amount);
@@ -228,8 +224,8 @@ contract ResonanceVault is IResonanceVault, Ownable2Step, ReentrancyGuard {
         IResonanceNFTView nft;
         uint256 earlyBirdEnd;
         IERC20 income;
-        IMontraHook hook;
-        bytes32 poolId;
+        IBullshotCollector collector;
+        IERC20 feeToken;
         IResonanceOracle oracle;
         address ops;
         IWETH weth;
@@ -256,8 +252,8 @@ contract ResonanceVault is IResonanceVault, Ownable2Step, ReentrancyGuard {
         weth = c.weth;
         income = c.income;
         incomeDecimals = address(c.income) == address(0) ? 18 : IERC20Metadata(address(c.income)).decimals();
-        hook = c.hook;
-        poolId = c.poolId;
+        collector = c.collector;
+        feeToken = c.feeToken;
         uint8 incomeIdx = NO_TOKEN;
         for (uint256 i; i < n; ++i) {
             if (address(tokens_[i]) == address(0)) revert BadConfig();
@@ -270,6 +266,13 @@ contract ResonanceVault is IResonanceVault, Ownable2Step, ReentrancyGuard {
             if (tokens_[i] == c.income) incomeIdx = uint8(i);
         }
         incomeRewardIndex = incomeIdx;
+        // The fee token is burned on collection: it can't also be the income or a reward.
+        if (address(c.collector) != address(0)) {
+            if (address(c.feeToken) == address(0) || address(c.feeToken) == address(c.income)) revert BadConfig();
+            for (uint256 i; i < n; ++i) {
+                if (tokens_[i] == c.feeToken) revert BadConfig();
+            }
+        }
         oracle = c.oracle;
         ops = c.ops;
         _setBuyParams(params_);
@@ -630,31 +633,24 @@ contract ResonanceVault is IResonanceVault, Ownable2Step, ReentrancyGuard {
         emit OpsPaid(ops, amt);
     }
 
-    /// @notice Claim $RESONANCE's creator-side fees from Montra's LaunchHook and split them
-    ///         as tax. Anyone may call (the keeper does, before each buy check).
+    /// @notice Collect $RESONANCE's creator-side fees from Bullshot's collector: the wS part
+    ///         is unwrapped and split as tax, the $RESONANCE part is burned. Anyone may call
+    ///         (the keeper does, before each buy check).
     function collectCreatorFees() external nonReentrant returns (uint256 amount) {
-        if (address(hook) == address(0)) revert BadConfig();
+        if (address(collector) == address(0)) revert BadConfig();
         uint256 before = _incomeBalance();
-        hook.claim(poolId, address(this));
-        amount = _incomeBalance() - before;
-        emit CreatorFeesCollected(amount);
-        _settle();
-    }
-
-    /// @notice Claim the holder rewards that reward tokens paying their holders have earned
-    ///         on the tokens this vault holds. They arrive in the income asset and become new
-    ///         city tax. Anyone may call; a token that pays nothing is skipped.
-    function claimHolderRewards() external nonReentrant returns (uint256 total) {
-        for (uint8 t; t < tokenCount; ++t) {
-            uint256 before = _incomeBalance();
-            try IMontraToken(address(tokens[t])).claimRewards() {
-                uint256 got = _incomeBalance() - before;
-                if (got != 0) {
-                    total += got;
-                    emit HolderRewardsClaimed(t, got);
-                }
-            } catch {}
+        collector.collectAll(address(feeToken));
+        if (address(weth) != address(0)) {
+            uint256 w = IERC20(address(weth)).balanceOf(address(this));
+            if (w != 0) weth.withdraw(w);
         }
+        amount = _incomeBalance() - before;
+        uint256 burn = feeToken.balanceOf(address(this));
+        if (burn != 0) {
+            feeToken.safeTransfer(DEAD, burn);
+            emit TokenFeesBurned(burn);
+        }
+        emit CreatorFeesCollected(amount);
         _settle();
     }
 

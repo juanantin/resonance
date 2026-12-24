@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 // TEST ONLY. Stand-ins for $RESONANCE, HYPE (the income, as a faucet token), the five Montra
-// reward tokens, the price feed, the swap route and Montra's LaunchHook, so the whole city can
+// reward tokens, the price feed, the swap route and Bullshot's fee collector, so the whole city can
 // be exercised end to end with tokens that have no value.
 // Test tokens have no value. Never wire these into a real city.
 
@@ -116,33 +116,32 @@ contract TestSwapAdapter is ISwapAdapter, Ownable {
     }
 }
 
-/// @notice Stand-in for Montra's LaunchHook. `simulateTrading` books creator-side fees for a
-///         pool, in the test income token, as $RESONANCE trading would; only the pool's
-///         recipient (the vault) can claim them.
-contract TestMontraHook {
+/// @notice Stand-in for Bullshot's fee collector. `simulateTrading` books creator-side fees for
+///         a token, in the test income token, as $RESONANCE trading would; `collectAll(token)`
+///         (anyone) pays them to the token's fee recipient (the vault, named on the first call,
+///         like a launch naming its fee recipient).
+contract TestCollector {
     TestToken public immutable quote;
-    mapping(bytes32 => uint256) public tab;
-    mapping(bytes32 => address) public recipient;
+    mapping(address => uint256) public tab;
+    mapping(address => address) public recipient;
 
-    event FeesBooked(bytes32 indexed poolId, uint256 amount);
+    event FeesBooked(address indexed token, uint256 amount);
 
     constructor(TestToken quote_) {
         quote = quote_;
     }
 
-    /// The first call names the pool's recipient (like a launch naming its fee recipient).
-    function simulateTrading(bytes32 poolId, address recipient_, uint256 creatorFees) external {
-        if (recipient[poolId] == address(0)) recipient[poolId] = recipient_;
+    function simulateTrading(address token, address recipient_, uint256 creatorFees) external {
+        if (recipient[token] == address(0)) recipient[token] = recipient_;
         quote.mint(address(this), creatorFees);
-        tab[poolId] += creatorFees;
-        emit FeesBooked(poolId, creatorFees);
+        tab[token] += creatorFees;
+        emit FeesBooked(token, creatorFees);
     }
 
-    function claim(bytes32 poolId, address to) external returns (uint256 amount) {
-        require(msg.sender == recipient[poolId], "not recipient");
-        amount = tab[poolId];
-        tab[poolId] = 0;
-        if (amount != 0) quote.transfer(to, amount);
+    function collectAll(address token) external {
+        uint256 amount = tab[token];
+        tab[token] = 0;
+        if (amount != 0) quote.transfer(recipient[token], amount);
     }
 }
 
@@ -150,13 +149,12 @@ contract TestMontraHook {
 ///         Income: tHYPE. Reward tokens, in the vault's order: tMONTRA, tLiquidV, tEACCAT,
 ///         tCHAMELEON, tBLOB.
 contract TestKit {
-    bytes32 public constant POOL_ID = keccak256("resonance-test-pool");
     TestToken public immutable resonance;
     TestToken public immutable hype;
     TestToken[5] public rewards;
     TestOracle public immutable oracle;
     TestSwapAdapter public immutable adapter;
-    TestMontraHook public immutable hook;
+    TestCollector public immutable collector;
 
     constructor() {
         resonance = new TestToken("Resonance (test)", "tRESONANCE", 18, 1_000_000e18);
@@ -175,7 +173,7 @@ contract TestKit {
         }
         oracle.transferOwnership(msg.sender);
         adapter = new TestSwapAdapter(oracle, msg.sender);
-        hook = new TestMontraHook(hype);
+        collector = new TestCollector(hype);
     }
 
     function rewardTokens() external view returns (TestToken[5] memory) {

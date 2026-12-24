@@ -6,7 +6,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {TestKit, TestToken, TestSwapAdapter} from "../src/testnet/TestKit.sol";
 import {ResonanceNFT} from "../src/ResonanceNFT.sol";
 import {ResonancePricing} from "../src/ResonancePricing.sol";
-import {ResonanceVault, IResonanceNFTView, IMontraHook, IWETH} from "../src/ResonanceVault.sol";
+import {ResonanceVault, IResonanceNFTView, IBullshotCollector, IWETH} from "../src/ResonanceVault.sol";
 import {IResonanceOracle} from "../src/interfaces/IResonanceOracle.sol";
 import {IResonancePricing} from "../src/interfaces/IResonancePricing.sol";
 import {IResonanceVault} from "../src/interfaces/IResonanceVault.sol";
@@ -33,15 +33,14 @@ contract TestKitTest is Test {
             toks[i] = IERC20(address(r[i]));
             routes[i] = ISwapAdapter(address(kit.adapter()));
         }
-        bytes32 poolId = kit.POOL_ID();
         ResonanceVault vault = new ResonanceVault(
             ResonanceVault.Setup({
                 owner: juan,
                 nft: IResonanceNFTView(address(nft)),
                 earlyBirdEnd: pricing.earlyBirdEnd(),
                 income: IERC20(address(kit.hype())),
-                hook: IMontraHook(address(kit.hook())),
-                poolId: poolId,
+                collector: IBullshotCollector(address(kit.collector())),
+                feeToken: IERC20(address(kit.resonance())),
                 oracle: IResonanceOracle(address(kit.oracle())),
                 ops: juan,
                 weth: IWETH(address(0)),
@@ -62,8 +61,8 @@ contract TestKitTest is Test {
         assertEq(nft.mint(0, 0, 0, type(uint256).max), 2); // a Heliopolis home
         vm.stopPrank();
 
-        // $RESONANCE trades; Montra books the creator share for the vault; anyone claims it.
-        kit.hook().simulateTrading(poolId, address(vault), 2e18);
+        // $RESONANCE trades; Bullshot books the creator share for the vault; anyone claims it.
+        kit.collector().simulateTrading(address(kit.resonance()), address(vault), 2e18);
         assertEq(vault.collectCreatorFees(), 2e18);
         assertEq(vault.totalTax(), 2e18);
         assertTrue(vault.requestBuy()); // 1.4 tHYPE: half to Kallipolis (tCHAMELEON), half to Heliopolis (tMONTRA)
@@ -82,7 +81,7 @@ contract TestKitTest is Test {
         TestSwapAdapter adapter = kit.adapter();
         vm.prank(juan);
         adapter.setQuality(9_000);
-        kit.hook().simulateTrading(poolId, address(vault), 2e18);
+        kit.collector().simulateTrading(address(kit.resonance()), address(vault), 2e18);
         vault.collectCreatorFees();
         vm.warp(block.timestamp + 10 minutes);
         assertFalse(vault.requestBuy());

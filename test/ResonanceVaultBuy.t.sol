@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {BaseTest} from "./Base.t.sol";
-import {ResonanceVault, IMontraHook} from "../src/ResonanceVault.sol";
+import {ResonanceVault, IBullshotCollector} from "../src/ResonanceVault.sol";
 import {ISwapAdapter} from "../src/interfaces/ISwapAdapter.sol";
 
 /// Tax split, buy rules, rejection and pauses, ops payout, one token per city.
@@ -189,7 +189,7 @@ contract ResonanceVaultBuyTest is BaseTest {
     function test_sharedTokenConfig() public {
         // Two cities can share a token (set at deploy): here Kallipolis earns MONTRA like Heliopolis.
         ResonanceVault v2 = deployVaultWith(
-            allTokens(), allRoutes(), 5, IMontraHook(address(0)), [MONTRA_IDX, EACCAT_IDX, BLOB_IDX, MONTRA_IDX, LIQUIDV_IDX]
+            allTokens(), allRoutes(), 5, IBullshotCollector(address(0)), [MONTRA_IDX, EACCAT_IDX, BLOB_IDX, MONTRA_IDX, LIQUIDV_IDX]
         );
         vm.startPrank(address(nft));
         v2.onMint(1, HELIOPOLIS, false);
@@ -203,7 +203,7 @@ contract ResonanceVaultBuyTest is BaseTest {
     }
 
     function test_badCityTokenRejected() public {
-        IMontraHook noEscrow = IMontraHook(address(0));
+        IBullshotCollector noEscrow = IBullshotCollector(address(0));
         vm.expectRevert(ResonanceVault.BadToken.selector);
         deployVaultWith(allTokens(), allRoutes(), 5, noEscrow, [LIQUIDV_IDX, MONTRA_IDX, 5, EACCAT_IDX, BLOB_IDX]);
         // Cities beyond the deploy count are ignored.
@@ -211,7 +211,7 @@ contract ResonanceVaultBuyTest is BaseTest {
     }
 
     function test_noBuildingsResidentsFundsWait() public {
-        ResonanceVault v2 = deployVault(allTokens(), allRoutes(), 5, IMontraHook(address(0)));
+        ResonanceVault v2 = deployVault(allTokens(), allRoutes(), 5, IBullshotCollector(address(0)));
         hype.mint(address(v2), 1 ether);
         assertFalse(v2.requestBuy()); // nobody to receive them yet
         assertEq(v2.residentsFunds(), 0.7 ether);

@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {BaseTest} from "./Base.t.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {ResonanceVault, IMontraHook} from "../src/ResonanceVault.sol";
+import {ResonanceVault, IBullshotCollector} from "../src/ResonanceVault.sol";
 import {IResonanceOracle} from "../src/interfaces/IResonanceOracle.sol";
 import {ISwapAdapter} from "../src/interfaces/ISwapAdapter.sol";
 
@@ -204,7 +204,7 @@ contract ResonanceVaultWeeklyTest is BaseTest {
         assertEq(vault.tokenCount(), 5);
         IERC20[] memory none = new IERC20[](0);
         ISwapAdapter[] memory noRoutes = new ISwapAdapter[](0);
-        IMontraHook noEscrow = IMontraHook(address(0));
+        IBullshotCollector noEscrow = IBullshotCollector(address(0));
         vm.expectRevert(ResonanceVault.BadConfig.selector);
         deployVault(none, noRoutes, 5, noEscrow); // no reward token
         IERC20[] memory toks = allTokens();

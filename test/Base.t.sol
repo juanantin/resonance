@@ -5,7 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {ResonanceNFT} from "../src/ResonanceNFT.sol";
 import {ResonancePricing} from "../src/ResonancePricing.sol";
-import {ResonanceVault, IResonanceNFTView, IMontraHook, IWETH} from "../src/ResonanceVault.sol";
+import {ResonanceVault, IResonanceNFTView, IBullshotCollector, IWETH} from "../src/ResonanceVault.sol";
 import {IResonanceOracle} from "../src/interfaces/IResonanceOracle.sol";
 import {IResonancePricing} from "../src/interfaces/IResonancePricing.sol";
 import {IResonanceVault} from "../src/interfaces/IResonanceVault.sol";
@@ -84,7 +84,7 @@ abstract contract BaseTest is Test {
             admin, IResonanceOracle(address(oracle)), START, 300, 40e18, [uint256(52e18), 68e18, 88e18, 120e18]
         );
         nft = new ResonanceNFT(IERC20(address(resonance)), IResonancePricing(address(pricing)), mayor, N_CITIES);
-        vault = deployVault(allTokens(), allRoutes(), N_CITIES, IMontraHook(address(0)));
+        vault = deployVault(allTokens(), allRoutes(), N_CITIES, IBullshotCollector(address(0)));
         nft.setVault(IResonanceVault(address(vault)));
         vm.startPrank(admin);
         pricing.setNft(address(nft));
@@ -109,7 +109,7 @@ abstract contract BaseTest is Test {
         return [MONTRA_IDX, EACCAT_IDX, BLOB_IDX, CHAMELEON_IDX, LIQUIDV_IDX];
     }
 
-    function deployVault(IERC20[] memory toks, ISwapAdapter[] memory routes, uint8 cities, IMontraHook hook_)
+    function deployVault(IERC20[] memory toks, ISwapAdapter[] memory routes, uint8 cities, IBullshotCollector hook_)
         internal
         returns (ResonanceVault)
     {
@@ -120,7 +120,7 @@ abstract contract BaseTest is Test {
         IERC20[] memory toks,
         ISwapAdapter[] memory routes,
         uint8 cities,
-        IMontraHook hook_,
+        IBullshotCollector hook_,
         uint8[5] memory cityTokens_
     ) internal returns (ResonanceVault) {
         return new ResonanceVault(
@@ -129,8 +129,8 @@ abstract contract BaseTest is Test {
                 nft: IResonanceNFTView(address(nft)),
                 earlyBirdEnd: START + 6 hours,
                 income: IERC20(address(hype)),
-                hook: hook_,
-                poolId: POOL_ID,
+                collector: hook_,
+                feeToken: IERC20(address(resonance)),
                 oracle: IResonanceOracle(address(oracle)),
                 ops: opsSafe,
                 weth: IWETH(address(0)),
