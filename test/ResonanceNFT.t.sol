@@ -200,3 +200,25 @@ contract ResonanceNFTArtLinksTest is BaseTest {
         assertGt(bytes(nft.tokenURI(id)).length, 1000);
     }
 }
+
+/// A wallet with code but no NFT receiver hook (like many EIP-7702 smart accounts).
+contract PlainContractWallet {
+    function build(ResonanceNFT nft, IERC20 token, uint8 district) external returns (uint256) {
+        token.approve(address(nft), type(uint256).max);
+        return nft.mint(district, 0, 0, type(uint256).max);
+    }
+}
+
+contract ResonanceNFTContractWalletTest is BaseTest {
+    function setUp() public override {
+        super.setUp();
+        goPublic();
+    }
+
+    function test_contractWalletWithoutReceiverCanBuild() public {
+        PlainContractWallet w = new PlainContractWallet();
+        resonance.mint(address(w), 1e30);
+        uint256 id = w.build(nft, IERC20(address(resonance)), 2);
+        assertEq(nft.ownerOf(id), address(w));
+    }
+}

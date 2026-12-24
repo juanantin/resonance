@@ -156,7 +156,9 @@ contract ResonanceNFT is ERC721Enumerable, ReentrancyGuard {
         vault.onMint(id, district, earlyBird);
 
         resonance.safeTransferFrom(msg.sender, DEAD, tokens);
-        _safeMint(msg.sender, id);
+        // A plain mint: the builder is the caller, and smart-account wallets (e.g. EIP-7702
+        // delegations) without an NFT receiver hook must still be able to build.
+        _mint(msg.sender, id);
         emit Built(id, msg.sender, district, style, plot, tokens, usd);
     }
 

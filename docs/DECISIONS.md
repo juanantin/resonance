@@ -1,3 +1,38 @@
+# RESONANCE on Bullshot / Sonic (24 Dec 2026) — this repo
+
+RESONANCE is ELYSION's game (itself CAPITALE's) on a new chain and in a new world. The entries
+further down were written for ELYSION and CAPITALE; a bulk rename turned their project names into
+"Resonance", so read them as history. These are RESONANCE's own calls:
+
+- Chain: Sonic. Launchpad: Bullshot (Juan). Bullshot on Sonic puts each launch straight into a
+  Uniswap v3 pool against wS (1% fee); the creator's 0.6% goes to the `feeRecipient` named at
+  launch, collected by anyone with Bullshot's `collectAll(token)`. Checked on a fork: a contract
+  can be the recipient.
+- A launch needs its fee recipient before the token exists, and the vault needs the token: a
+  small `BullshotRelay` is deployed first, named as recipient, then linked once (token, vault) by
+  its deployer. No owner, no other function. Bullshot's site form always uses the creator's
+  wallet, so `/launch` calls Bullshot's launcher contract directly (same contract, a normal
+  Bullshot token).
+- Fees arrive in wS (buys) and in $RESONANCE (sells). Income is native S: the vault unwraps wS.
+  The $RESONANCE part is burned (selling it would push the price down; holding it would mix it
+  with the build burns).
+- Prices: Uniswap v3 and Shadow pools keep their own history, so the oracle reads `observe()`
+  (30-minute TWAP) instead of ELYSION's keeper-recorded one. S/USD from Shadow's wS/USDC pool
+  (USDC = $1). Young pools fall back to 10 / 2 minutes, then spot (only $RESONANCE's own pool
+  is young at launch; the build price takes the lower of spot and the average anyway).
+- Swaps: one adapter for Uniswap v3 and Shadow CL pools (same swap and callback).
+- Reward tokens: PLACEHOLDERS (S, USDC, WETH, stS, SHADOW): Sonic's DEX liquidity is small
+  (S ≈ $0.026; most token pools under $5k), and these had the deepest concentrated-liquidity
+  pools against wS. Juan picks the final five. Tokenized stocks are not on Sonic (Dec 2026).
+- No weekly vote (as ELYSION). Five districts: Velocity, Echo, Harmonic, Pulse, Frequency.
+- Buy sizes default to $2 / $25 per order (thin pools).
+- NFT mint uses `_mint`, not `_safeMint`: EIP-7702 smart accounts without an ERC-721 receiver
+  must still be able to build (found on the fork: anvil's dev accounts are delegated on Sonic).
+- Look: a night city drawn in code (no generated sprites): sound-wave ring roads, light trails,
+  towers in dark glass with district-colour window bands; graphite glass UI, orange→blue
+  gradient, Space Grotesk + Inter. Inspired by Sonic's "speed" theme; never Sonic Labs' logo or
+  anything from Sega's Sonic the Hedgehog.
+
 # RESONANCE (27 Nov 2026)
 
 RESONANCE is CAPITALE's game in a new world. Everything below the line was decided for CAPITALE
