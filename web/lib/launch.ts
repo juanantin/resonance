@@ -65,9 +65,9 @@ export const freshLaunch = (admin: Address | "" = ""): LaunchState => ({
   inputs: {
     tokenName: GAME.name,
     tokenSymbol: GAME.ticker,
-    image: "",
+    image: "https://www.resonance.city/icon-512.png",
     description: `${GAME.name}: ${GAME.tagline.toLowerCase()}. Build a tower, earn its district's token.`,
-    website: "",
+    website: "https://www.resonance.city",
     twitter: "",
     telegram: "",
     devBuyS: 0,

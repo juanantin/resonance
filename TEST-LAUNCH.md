@@ -24,10 +24,9 @@ Swaps fill within 0.4% of the oracle's price.
    - Put its private key in GitHub → `juanantin/resonance` → Settings → Secrets and variables →
      Actions → New repository secret `KEEPER_PRIVATE_KEY`. That secret is the only place the
      key goes.
-4. **Website.** Import `juanantin/resonance` in Vercel (root = repo root) so `/launch` is online,
-   or ask Claude to run it for you.
-5. **Logo.** A square PNG uploaded somewhere public (IPFS or https). You paste its link on the
-   launch page.
+4. **Website.** Live at https://www.resonance.city (Vercel, deployed from `main`), `/launch` included.
+5. **Logo.** Prefilled on the launch page: https://www.resonance.city/icon-512.png (the site's icon).
+   Replace it if you want a different picture.
 
 ## Launch day (about 30 minutes)
 
