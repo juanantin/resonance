@@ -16,7 +16,7 @@ contract ResonanceNFTTest is BaseTest {
 
     function test_metadataAndMayor() public view {
         assertEq(nft.name(), "RESONANCE");
-        assertEq(nft.symbol(), "HOME");
+        assertEq(nft.symbol(), "TOWER");
         assertEq(nft.ownerOf(0), mayor);
         assertEq(nft.totalResidents(), 0);
         assertEq(nft.totalSupply(), 1);
@@ -191,9 +191,9 @@ contract ResonanceNFTArtLinksTest is BaseTest {
     }
 
     function test_artKeyFollowsColonyStyleAndLevel() public {
-        uint256 id = build(alice, 1, 2, 0); // Astropolis temple
-        assertEq(nft.artKey(id), "astro-temple-s");
-        assertEq(nft.artKey(0), "akro");
+        uint256 id = build(alice, 1, 2, 0); // an Echo dome
+        assertEq(nft.artKey(id), "echo-dome-s");
+        assertEq(nft.artKey(0), "core");
         // the URI still decodes to a data URL either way
         assertGt(bytes(nft.tokenURI(id)).length, 1000);
         nft.setArt("ipfs://art/", "ipfs://viewer/index.html");

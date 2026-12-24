@@ -67,8 +67,8 @@ contract NFTMetadataTest is Test {
         assertFalse(_has(before, "animation_url"));
         h.setArt("ipfs://CID/", "ipfs://VIEW/index.html");
         string memory after_ = h.json(0);
-        assertTrue(_has(after_, '"image":"ipfs://CID/akro.png"'));
-        assertTrue(_has(after_, '"animation_url":"ipfs://VIEW/index.html?id=0&k=akro&l=1&i=0&e=0"'));
+        assertTrue(_has(after_, '"image":"ipfs://CID/core.png"'));
+        assertTrue(_has(after_, '"animation_url":"ipfs://VIEW/index.html?id=0&k=core&l=1&i=0&e=0"'));
         assertTrue(_has(after_, '"image_onchain":"data:image/svg+xml;base64,'));
     }
 

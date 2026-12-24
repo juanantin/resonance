@@ -11,8 +11,8 @@ import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {IResonancePricing} from "./interfaces/IResonancePricing.sol";
 import {IResonanceVault} from "./interfaces/IResonanceVault.sol";
 
-/// @title ResonanceNFT ("RESONANCE" / HOME)
-/// @notice One NFT per home. 3,000 homes plus the Archon's Hall #0 on the Akropolis.
+/// @title ResonanceNFT ("RESONANCE" / TOWER)
+/// @notice One NFT per tower. 3,000 towers plus the Core #0 at the centre of the city.
 ///         Build by burning $RESONANCE: choose a colony (0-4) and a style (0-2), both permanent.
 ///         Numbers are sequential city-wide; within a district, plots are handed out from the
 ///         centre outwards (plot 0 is nearest the Mayor). Buildings are freely transferable and
@@ -25,7 +25,7 @@ contract ResonanceNFT is ERC721Enumerable, ReentrancyGuard {
 
     address public constant DEAD = 0x000000000000000000000000000000000000dEaD;
     uint256 public constant MAX_BUILDINGS = 3000;
-    /// Number of districts (cities), fixed at deploy. RESONANCE: 0 Heliopolis, 1 Astropolis, 2 Neapolis, 3 Kallipolis, 4 Thalassa.
+    /// Number of districts, fixed at deploy. RESONANCE: 0 Velocity, 1 Echo, 2 Harmonic, 3 Pulse, 4 Frequency.
     /// Every city earns the same reward tokens; the city sets the plot and the street race.
     uint8 public immutable districts;
     uint8 public constant STYLES = 3;
@@ -81,7 +81,7 @@ contract ResonanceNFT is ERC721Enumerable, ReentrancyGuard {
     error ArtAlreadySet();
 
     constructor(IERC20 resonance_, IResonancePricing pricing_, address mayorOwner, uint8 districts_)
-        ERC721("RESONANCE", "HOME")
+        ERC721("RESONANCE", "TOWER")
     {
         if (address(resonance_) == address(0) || address(pricing_) == address(0) || mayorOwner == address(0)) {
             revert BadConfig();
@@ -116,7 +116,7 @@ contract ResonanceNFT is ERC721Enumerable, ReentrancyGuard {
 
     // ─────────────────────────── Build ───────────────────────────
 
-    /// @param district  0 Heliopolis, 1 Astropolis, 2 Neapolis, 3 Kallipolis, 4 Thalassa
+    /// @param district  0 Velocity, 1 Echo, 2 Harmonic, 3 Pulse, 4 Frequency
     /// @param style     0 villa, 1 tower, 2 temple
     /// @param inviter   inviting building number, 0 for none (cosmetic only)
     /// @param maxPrice  most $RESONANCE the builder accepts to burn
@@ -185,10 +185,10 @@ contract ResonanceNFT is ERC721Enumerable, ReentrancyGuard {
         return string.concat("data:application/json;base64,", Base64.encode(bytes(_json(id))));
     }
 
-    /// The art key of a home: colony-style-size (size by level: compact to 2, grand from 3).
+    /// The art key of a tower: district-style-size (size by level: compact to 2, grand from 3).
     function artKey(uint256 id) public view returns (string memory) {
         _requireOwned(id);
-        if (id == MAYOR_ID) return "akro";
+        if (id == MAYOR_ID) return "core";
         Building memory b = _buildings[id];
         uint256 level = address(vault) == address(0) ? 1 : vault.levelOf(id);
         return string.concat(_colonyKey(b.district), "-", _styleKey(b.style), level <= 2 ? "-s" : "-l");
@@ -202,8 +202,8 @@ contract ResonanceNFT is ERC721Enumerable, ReentrancyGuard {
         bool painted = bytes(artBase).length != 0;
         return string.concat(
             '{"name":"',
-            archon ? "The Archon's Hall" : string.concat("RESONANCE Home #", id.toString()),
-            '","description":"A home in RESONANCE, the colonies of the ring above Elysium, launched on Montra. It earns its colony\'s token and grows with every level.","image":"',
+            archon ? "The Core" : string.concat("RESONANCE Tower #", id.toString()),
+            '","description":"A tower in RESONANCE, a city on Sonic launched on Bullshot. It earns its district\'s token from every supply run and grows a floor with every level.","image":"',
             painted ? string.concat(artBase, artKey(id), ".png") : onchain,
             '","image_onchain":"',
             onchain,
@@ -232,10 +232,10 @@ contract ResonanceNFT is ERC721Enumerable, ReentrancyGuard {
 
     function _attrs(Building memory b, uint256 level, bool archon) internal pure returns (string memory) {
         return string.concat(
-            '[{"trait_type":"Colony","value":"',
-            archon ? "Akropolis" : _colonyName(b.district),
+            '[{"trait_type":"District","value":"',
+            archon ? "The Core" : _colonyName(b.district),
             '"},{"trait_type":"Style","value":"',
-            archon ? "Archon's Hall" : _styleName(b.style),
+            archon ? "Core" : _styleName(b.style),
             '"},{"trait_type":"Level","display_type":"number","value":',
             level.toString(),
             '},{"trait_type":"Invites","display_type":"number","value":',
@@ -249,17 +249,17 @@ contract ResonanceNFT is ERC721Enumerable, ReentrancyGuard {
     }
 
     function _colonyKey(uint8 d) internal pure returns (string memory) {
-        if (d == 0) return "helio";
-        if (d == 1) return "astro";
-        if (d == 2) return "nea";
-        if (d == 3) return "kalli";
-        return "thal";
+        if (d == 0) return "velocity";
+        if (d == 1) return "echo";
+        if (d == 2) return "harmonic";
+        if (d == 3) return "pulse";
+        return "frequency";
     }
 
     function _styleKey(uint8 st) internal pure returns (string memory) {
-        if (st == 0) return "villa";
-        if (st == 1) return "tower";
-        return "temple";
+        if (st == 0) return "spire";
+        if (st == 1) return "stack";
+        return "dome";
     }
 
     // ─────────────────────────── Internals ───────────────────────────
@@ -269,73 +269,59 @@ contract ResonanceNFT is ERC721Enumerable, ReentrancyGuard {
     }
 
     // ─────────────────────────── Image ───────────────────────────
-    // A small painting of the home: the inside of the ring at golden hour (the habitable surface
-    // curving up into the sky, distant white towns, the sun), a marble terrace, and the home in
-    // isometric marble: one floor per level (up to 12 drawn), crowned by its style (villa roof,
-    // observatory dome or temple pediment) in its colony's accent. Gold lanterns for invites.
+    // The tower at night: a dark sky with stars and a horizon glow, the city's sound-wave ring
+    // roads glowing on the ground, and the tower in dark glass with window bands in its
+    // district's colour, one floor per level (up to 14 drawn), crowned by its style (a spire
+    // with an antenna light, a stacked block, or a glass dome). Orange beacons for invites.
 
-    string private constant TOP = "#f4f2ea";
-    string private constant LIT = "#e7e5dc";
-    string private constant SHADE = "#b9b7ae";
+    string private constant TOP = "#e9eef8";
+    string private constant LEFT = "#141b2e";
+    string private constant RIGHT = "#1d2640";
 
     function _svg(uint256 id, Building memory b, uint256 level, bool archon) internal pure returns (string memory) {
-        string memory accent = archon ? "#c5b28a" : _accent(b.district);
-        uint256 style = archon ? 2 : b.style;
-        uint256 floors = archon ? 3 : (level > 12 ? 12 : level);
-        return string.concat(_backdrop(accent), _home(style, floors, accent, b.invites), _frame(id, b, level, archon));
+        string memory accent = archon ? "#ffb36b" : _accent(b.district);
+        uint256 style = archon ? 0 : b.style;
+        uint256 floors = archon ? 14 : (level > 12 ? 14 : level + 2);
+        return string.concat(_backdrop(accent), _tower(style, floors, accent, b.invites), _frame(id, b, level, archon));
     }
 
     function _backdrop(string memory accent) internal pure returns (string memory) {
         return string.concat(
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs>',
-            '<linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1726"/><stop offset=".45" stop-color="#3f6f93"/><stop offset=".8" stop-color="#a8c7d8"/><stop offset="1" stop-color="#e4ebec"/></linearGradient>',
-            '<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#86a66c"/><stop offset="1" stop-color="#3f5a3c"/></linearGradient>',
-            '<radialGradient id="u" cx=".78" cy=".16" r=".34"><stop offset="0" stop-color="#ffffff"/><stop offset=".1" stop-color="#eaf6ff" stop-opacity=".9"/><stop offset="1" stop-color="#eaf6ff" stop-opacity="0"/></radialGradient>',
-            '<linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e4ebec" stop-opacity="0"/><stop offset="1" stop-color="#e4ebec" stop-opacity=".75"/></linearGradient></defs>',
-            '<rect width="400" height="400" fill="url(#s)"/><rect width="400" height="400" fill="url(#u)"/>',
-            // the ring's silver structure arching overhead
-            '<path d="M-20 76Q200 -8 420 76" fill="none" stroke="#dfe8ee" stroke-opacity=".55" stroke-width="7"/><path d="M-20 86Q200 2 420 86" fill="none" stroke="#9fb3c2" stroke-opacity=".45" stroke-width="2"/>',
-            // the ring rising up the right of the sky, with towns and a haze line
-            '<path d="M0 292C150 286 280 250 352 150C380 110 396 60 400 20V400H0Z" fill="url(#g)"/>',
-            '<path d="M0 292C150 286 280 250 352 150C380 110 396 60 400 20" fill="none" stroke="#e8efe2" stroke-opacity=".55"/>',
-            '<g fill="#f1efe6" fill-opacity=".85"><rect x="300" y="196" width="7" height="5"/><rect x="309" y="192" width="5" height="7"/><rect x="331" y="166" width="6" height="4"/><rect x="339" y="160" width="4" height="7"/><rect x="361" y="116" width="5" height="4"/><rect x="383" y="64" width="4" height="3"/><rect x="216" y="262" width="8" height="5"/><rect x="226" y="259" width="5" height="8"/></g>',
-            '<g fill="#f4f6f8"><path d="M318 200l3-48 3 48z"/><path d="M352 152l2-40 2 40z"/><path d="M374 110l2-34 2 34z"/><path d="M230 262l3-46 3 46z"/></g>',
-            '<rect y="230" width="400" height="80" fill="url(#h)"/>',
-            '<g fill="none" stroke="#f4f2ea" stroke-opacity=".7" stroke-width="1.2"><path d="M200 128l5 3 5-3M218 120l4 2 4-2M232 132l4 2 4-2"/></g>',
-            _terrace(accent)
+            '<radialGradient id="s" cx=".5" cy=".3" r=".85"><stop offset="0" stop-color="#16203a"/><stop offset="1" stop-color="#05070d"/></radialGradient></defs>',
+            '<rect width="400" height="400" fill="url(#s)"/>',
+            '<g fill="#cfe3ff"><circle cx="40" cy="120" r="1"/><circle cx="92" cy="150" r=".8"/><circle cx="150" cy="118" r="1.1"/><circle cx="262" cy="132" r=".9"/><circle cx="318" cy="112" r="1.2"/><circle cx="356" cy="160" r=".8"/><circle cx="212" cy="150" r=".7"/><circle cx="70" cy="180" r=".7"/></g>',
+            '<ellipse cx="200" cy="200" rx="260" ry="40" fill="#3d8bff" fill-opacity=".12"/><ellipse cx="200" cy="214" rx="200" ry="18" fill="#ff7a3d" fill-opacity=".08"/>',
+            '<ellipse cx="200" cy="330" rx="230" ry="80" fill="#0b1122"/>',
+            '<g fill="none" stroke-width="2"><ellipse cx="200" cy="330" rx="200" ry="70" stroke="#3d8bff" stroke-opacity=".35"/><ellipse cx="200" cy="330" rx="150" ry="52" stroke="#ff7a3d" stroke-opacity=".5"/><ellipse cx="200" cy="330" rx="100" ry="35" stroke="#3d8bff" stroke-opacity=".45"/></g>',
+            '<path d="M60 308a160 56 0 0 1 120 -30" fill="none" stroke="#ffb36b" stroke-width="3" stroke-linecap="round"/><path d="M262 368a150 52 0 0 0 80 -24" fill="none" stroke="#8fd3ff" stroke-width="3" stroke-linecap="round"/>',
+            '<ellipse cx="200" cy="330" rx="58" ry="20" fill="', accent, '" fill-opacity=".2"/>'
         );
     }
 
-    function _terrace(string memory accent) internal pure returns (string memory) {
-        return string.concat(
-            _box(200, 334, 112, 14, TOP, LIT, SHADE),
-            _box(200, 320, 92, 10, "#8ea47a", accent, SHADE),
-            _cypress(122, 318),
-            _cypress(134, 324),
-            _cypress(266, 324),
-            _cypress(278, 318)
-        );
-    }
-
-    function _home(uint256 style, uint256 floors, string memory accent, uint32 invites) internal pure returns (string memory out) {
-        uint256 w = style == 1 ? 30 : (style == 0 ? 60 : 50);
-        uint256 fh = style == 1 ? 15 : 13;
-        uint256 y = 306; // base of the ground floor, on the terrace
+    function _tower(uint256 style, uint256 floors, string memory accent, uint32 invites) internal pure returns (string memory out) {
+        uint256 w = style == 0 ? 24 : (style == 1 ? 46 : 38);
+        uint256 fh = style == 0 ? 15 : 12;
+        uint256 y = 336; // base of the ground floor
         for (uint256 i; i < floors; ++i) {
-            out = string.concat(out, _box(200, y, w, fh, TOP, LIT, SHADE), style == 2 ? _columns(200, y, w, fh) : _glass(200, y, w, fh));
+            out = string.concat(out, _box(200, y, w, fh, LEFT, LEFT, RIGHT), _bands(200, y, w, fh, accent));
             y -= fh;
         }
+        out = string.concat(out, _box(200, y, w, 2, TOP, LEFT, RIGHT));
         if (style == 0) {
-            out = string.concat(out, _box(200, y, w + 8, 4, TOP, LIT, SHADE), _box(200, y - 4, w / 2, 9, TOP, accent, SHADE), _arch(y));
+            out = string.concat(out, '<path d="M200 ', (y - w / 2 - 2).toString(), 'v-46" stroke="', accent, '" stroke-width="3"/><circle cx="200" cy="', (y - w / 2 - 50).toString(), '" r="5" fill="#fff"/>');
         } else if (style == 1) {
-            out = string.concat(out, _box(200, y, w + 6, 4, TOP, LIT, SHADE), _spire(y - 4, accent));
+            out = string.concat(out, _box(200, y - 2, w / 2, 28, LEFT, LEFT, RIGHT), _bands(200, y - 2, w / 2, 28, accent), _box(200, y - 30, w / 2, 2, TOP, LEFT, RIGHT));
         } else {
-            out = string.concat(out, _box(200, y, w + 4, 6, TOP, LIT, SHADE), _dome(y - 6, accent));
+            out = string.concat(
+                '', out,
+                '<ellipse cx="200" cy="', (y - w / 2).toString(), '" rx="', (w - 6).toString(), '" ry="12" fill="', accent, '" fill-opacity=".85"/>',
+                '<path d="M', (200 - (w - 12)).toString(), " ", (y - w / 2).toString(), "a", (w - 12).toString(), " ", (w - 14).toString(), " 0 0 1 ", (2 * (w - 12)).toString(), ' 0z" fill="', accent, '" fill-opacity=".55" stroke="#fff" stroke-opacity=".7"/>'
+            );
         }
-        out = string.concat(out, _lanterns(invites));
+        out = string.concat(out, _beacons(invites));
     }
 
-    /// An isometric box: base centre (cx, y), half-width w, height h.
     /// An isometric box: base centre (cx, y), half-width w, height h.
     function _box(uint256 cx, uint256 y, uint256 w, uint256 h, string memory top, string memory left, string memory right)
         internal
@@ -357,85 +343,38 @@ contract ResonanceNFT is ERC721Enumerable, ReentrancyGuard {
         return string.concat('<path d="M', a, "L", b, "L", c, "L", d, 'Z" fill="', fill, '"/>');
     }
 
-    /// Window bands on both faces of a floor (warm light on the shaded side).
-    /// Window bands on both faces of a floor, and one warm lit window.
-    function _glass(uint256 cx, uint256 y, uint256 w, uint256 h) internal pure returns (string memory) {
+    /// A lit window band across both faces of a floor, in the district's colour.
+    function _bands(uint256 cx, uint256 y, uint256 w, uint256 h, string memory accent) internal pure returns (string memory) {
+        uint256 m = h / 2;
         return string.concat(
-            _quad(_pt(cx - w + 5, y - h + 6), _pt(cx - 5, y - h + w / 2 + 1), _pt(cx - 5, y + w / 2 - 5), _pt(cx - w + 5, y - 2), "#5d7480"),
-            _quad(_pt(cx + 5, y - h + w / 2 + 1), _pt(cx + w - 5, y - h + 6), _pt(cx + w - 5, y - 2), _pt(cx + 5, y + w / 2 - 5), "#3d4f58"),
-            '<path d="M',
-            _pt(cx + w / 2, y - h / 2 - w / 4 + 3),
-            'l6 -3v5l-6 3z" fill="#ffd99a" fill-opacity=".85"/>'
+            '<path d="M', _pt(cx - w + 3, y - m), "L", _pt(cx - 3, y - m + w / 2 - 1), '" stroke="', accent, '" stroke-opacity=".5" stroke-width="2"/>',
+            '<path d="M', _pt(cx + 3, y - m + w / 2 - 1), "L", _pt(cx + w - 3, y - m), '" stroke="', accent, '" stroke-width="2"/>'
         );
     }
 
-    /// Colonnade: dark cella behind marble columns on the lit face.
-    /// Colonnade: dark cella behind marble columns on the lit face.
-    function _columns(uint256 cx, uint256 y, uint256 w, uint256 h) internal pure returns (string memory out) {
-        out = _quad(_pt(cx - w + 3, y - h + 2), _pt(cx - 3, y - h + w / 2), _pt(cx - 3, y + w / 2 - 2), _pt(cx - w + 3, y), "#4a5a60");
-        for (uint256 i; i < 6; ++i) {
-            uint256 x = cx - w + 4 + (i * (w - 8)) / 5;
-            out = string.concat(out, '<rect x="', (x - 2).toString(), '" y="', (y - h + (x - (cx - w)) / 2).toString(), '" width="4" height="', h.toString(), '" fill="#f4f2ea"/>');
-        }
-    }
-
-
-    /// A sweeping white arch over a villa.
-    function _arch(uint256 y) internal pure returns (string memory) {
-        return string.concat(
-            '<path d="M138 ', (y + 34).toString(), "Q200 ", (y - 70).toString(), " 262 ", (y + 34).toString(),
-            '" fill="none" stroke="#c9d0d6" stroke-width="7"/><path d="M138 ', (y + 32).toString(), "Q200 ", (y - 72).toString(), " 262 ", (y + 32).toString(),
-            '" fill="none" stroke="#f6f8fa" stroke-width="4"/>'
-        );
-    }
-
-    /// A tall needle spire with a glowing band in the colony accent.
-    function _spire(uint256 y, string memory accent) internal pure returns (string memory) {
-        return string.concat(
-            '<path d="M193 ', y.toString(), "L200 ", (y - 104).toString(), "L200 ", y.toString(), 'Z" fill="#f6f8fa"/><path d="M200 ', y.toString(),
-            "L200 ", (y - 104).toString(), "L207 ", y.toString(), 'Z" fill="#c4ccd3"/><path d="M196 ', (y - 34).toString(), "h8l-1 6h-6z",
-            '" fill="', accent, '"/>'
-        );
-    }
-
-    /// A glass lattice dome with silver ribs and a slim spire.
-    function _dome(uint256 y, string memory accent) internal pure returns (string memory) {
-        string memory ys = y.toString();
-        return string.concat(
-            '<ellipse cx="200" cy="', ys, '" rx="30" ry="7" fill="none" stroke="', accent, '" stroke-width="3"/><path d="M170 ', ys,
-            'a30 30 0 0 1 60 0z" fill="#bcdde8" fill-opacity=".9" stroke="#eef3f6"/><path d="M185 ', ys, "a15 28 0 0 1 30 0M172 ", (y - 10).toString(),
-            "h56M178 ", (y - 20).toString(), 'h44" fill="none" stroke="#f4f8fa" stroke-width="1.2"/><path d="M200 ', (y - 30).toString(),
-            'v-18" stroke="#e2e8ec" stroke-width="2"/>'
-        );
-    }
-
-    function _cypress(uint256 x, uint256 y) internal pure returns (string memory) {
-        return string.concat(
-            '<path d="M', x.toString(), " ", y.toString(), "c-6 0-7-10-5-20c1-8 4-16 5-22c1 6 4 14 5 22c2 10 1 20-5 20z", '" fill="#2f4a32"/>'
-        );
-    }
-
-    /// Up to 5 gold lanterns along the terrace edge, one per invite (cosmetic).
-    function _lanterns(uint32 invites) internal pure returns (string memory out) {
+    /// Up to 5 orange beacons along the ground, one per invite (cosmetic).
+    function _beacons(uint32 invites) internal pure returns (string memory out) {
         uint256 n = invites > 5 ? 5 : invites;
         for (uint256 i; i < n; ++i) {
-            uint256 x = 212 + i * 16;
-            uint256 y = 344 - i * 8;
-            out = string.concat(out, '<path d="M', x.toString(), " ", y.toString(), 'v-14" stroke="#c5b28a"/><circle cx="', x.toString(), '" cy="', (y - 16).toString(), '" r="3" fill="#ffe2a8"/>');
+            uint256 x = 250 + i * 18;
+            uint256 y = 352 - i * 6;
+            out = string.concat(out, '<path d="M', x.toString(), " ", y.toString(), 'v-14" stroke="#ffb36b" stroke-width="2"/><circle cx="', x.toString(), '" cy="', (y - 17).toString(), '" r="3.5" fill="#fff"/>');
         }
     }
 
     function _frame(uint256 id, Building memory b, uint256 level, bool archon) internal pure returns (string memory) {
         return string.concat(
-            '<rect x="10" y="10" width="380" height="380" fill="none" stroke="#e7e5dc" stroke-opacity=".55"/><rect x="15" y="15" width="370" height="370" fill="none" stroke="#e7e5dc" stroke-opacity=".2"/>',
-            '<text x="32" y="44" font-family="Georgia,serif" font-size="11" letter-spacing="4" fill="#e7e5dc" fill-opacity=".75">RESONANCE</text>',
-            '<text x="32" y="74" font-family="Georgia,serif" font-size="27" fill="#ffffff">',
-            archon ? "Akropolis" : _colonyName(b.district),
-            '</text><text x="32" y="94" font-family="Helvetica,Arial,sans-serif" font-size="11" fill="#e7e5dc" fill-opacity=".8">',
-            archon ? "The Archon's Hall" : string.concat(_styleName(b.style), b.earlyBird ? " \u00b7 early bird" : ""),
-            '</text><text x="368" y="44" text-anchor="end" font-family="Georgia,serif" font-size="18" fill="#ffffff">',
+            '<rect x="10" y="10" width="380" height="380" rx="14" fill="none" stroke="#ffffff" stroke-opacity=".12"/>',
+            '<text x="30" y="42" font-family="Helvetica,Arial,sans-serif" font-weight="700" font-size="12" letter-spacing="4" fill="#eef2fb">RESONANCE</text>',
+            '<text x="30" y="74" font-family="Helvetica,Arial,sans-serif" font-weight="700" font-size="26" letter-spacing="2" fill="',
+            archon ? "#ffb36b" : _accent(b.district),
+            '">',
+            archon ? "THE CORE" : _upperName(b.district),
+            '</text><text x="30" y="94" font-family="Helvetica,Arial,sans-serif" font-size="11" fill="#8b93a8">',
+            archon ? "The centre of every ring road" : string.concat(_styleName(b.style), b.earlyBird ? " \u00b7 early bird" : ""),
+            '</text><text x="370" y="42" text-anchor="end" font-family="Helvetica,Arial,sans-serif" font-weight="700" font-size="18" fill="#eef2fb">',
             archon ? "No. 0" : string.concat("No. ", id.toString()),
-            '</text><text x="368" y="62" text-anchor="end" font-family="Helvetica,Arial,sans-serif" font-size="10" letter-spacing="2" fill="#c5b28a">LEVEL ',
+            '</text><text x="370" y="60" text-anchor="end" font-family="Helvetica,Arial,sans-serif" font-size="10" letter-spacing="2" fill="#8fd3ff">LEVEL ',
             level.toString(),
             "</text></svg>"
         );
@@ -446,25 +385,33 @@ contract ResonanceNFT is ERC721Enumerable, ReentrancyGuard {
     }
 
     function _colonyName(uint8 d) internal pure returns (string memory) {
-        if (d == 0) return "Heliopolis";
-        if (d == 1) return "Astropolis";
-        if (d == 2) return "Neapolis";
-        if (d == 3) return "Kallipolis";
-        return "Thalassa";
+        if (d == 0) return "Velocity";
+        if (d == 1) return "Echo";
+        if (d == 2) return "Harmonic";
+        if (d == 3) return "Pulse";
+        return "Frequency";
+    }
+
+    function _upperName(uint8 d) internal pure returns (string memory) {
+        if (d == 0) return "VELOCITY";
+        if (d == 1) return "ECHO";
+        if (d == 2) return "HARMONIC";
+        if (d == 3) return "PULSE";
+        return "FREQUENCY";
     }
 
     function _styleName(uint8 s) internal pure returns (string memory) {
-        if (s == 0) return "Villa";
-        if (s == 1) return "Tower";
-        return "Temple";
+        if (s == 0) return "Spire";
+        if (s == 1) return "Stack";
+        return "Dome";
     }
 
-    /// Muted accents, the same as the site's colony accents.
+    /// The district colours, the same as the site's.
     function _accent(uint8 d) internal pure returns (string memory) {
-        if (d == 0) return "#c9a96a"; // Heliopolis, warm sun stone
-        if (d == 1) return "#8e97b8"; // Astropolis, dusk slate
-        if (d == 2) return "#c08f7c"; // Neapolis, terracotta
-        if (d == 3) return "#7f9f82"; // Kallipolis, sage
-        return "#6fa3a8"; // Thalassa, lagoon
+        if (d == 0) return "#ff7a3d"; // Velocity
+        if (d == 1) return "#8fd3ff"; // Echo
+        if (d == 2) return "#ffb36b"; // Harmonic
+        if (d == 3) return "#3d8bff"; // Pulse
+        return "#c7a6ff"; // Frequency
     }
 }
