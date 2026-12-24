@@ -21,9 +21,9 @@ further down were written for ELYSION and CAPITALE; a bulk rename turned their p
   (USDC = $1). Young pools fall back to 10 / 2 minutes, then spot (only $RESONANCE's own pool
   is young at launch; the build price takes the lower of spot and the average anyway).
 - Swaps: one adapter for Uniswap v3 and Shadow CL pools (same swap and callback).
-- Reward tokens: PLACEHOLDERS (S, USDC, WETH, stS, SHADOW): Sonic's DEX liquidity is small
+- Reward tokens: S, USDC, WETH, stS, SHADOW (Juan kept these, 24 Dec 2026): Sonic's DEX liquidity is small
   (S ≈ $0.026; most token pools under $5k), and these had the deepest concentrated-liquidity
-  pools against wS. Juan picks the final five. Tokenized stocks are not on Sonic (Dec 2026).
+  pools against wS. Tokenized stocks are not on Sonic (Dec 2026).
 - No weekly vote (as ELYSION). Five districts: Velocity, Echo, Harmonic, Pulse, Frequency.
 - Buy sizes default to $2 / $25 per order (thin pools).
 - NFT mint uses `_mint`, not `_safeMint`: EIP-7702 smart accounts without an ERC-721 receiver

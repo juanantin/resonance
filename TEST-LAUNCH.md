@@ -16,19 +16,17 @@ Swaps fill within 0.4% of the oracle's price.
 
 ## Before (once)
 
-1. **Pick the five reward tokens** with Claude. The placeholders are S, USDC, WETH, stS and
-   SHADOW: Sonic's pools are small, and these are the deepest.
-2. **Wallet on Sonic** (chain 146) with about **300 S** (~$8):
+1. **Wallet on Sonic** (chain 146) with about **300 S** (~$8):
    - gas is tiny;
    - the rest is your first buy and a few test trades.
-3. **Ops wallet.** Your own wallet is fine for the test; a 2-of-3 Safe for the real city.
-4. **Keeper wallet.** Create a **new, empty** wallet and send it **20 S**.
+2. **Ops wallet.** Your own wallet is fine for the test; a 2-of-3 Safe for the real city.
+3. **Keeper wallet.** Create a **new, empty** wallet and send it **20 S**.
    - Put its private key in GitHub → `juanantin/resonance` → Settings → Secrets and variables →
      Actions → New repository secret `KEEPER_PRIVATE_KEY`. That secret is the only place the
      key goes.
-5. **Website.** Import `juanantin/resonance` in Vercel (root = repo root) so `/launch` is online,
+4. **Website.** Import `juanantin/resonance` in Vercel (root = repo root) so `/launch` is online,
    or ask Claude to run it for you.
-6. **Logo.** A square PNG uploaded somewhere public (IPFS or https). You paste its link on the
+5. **Logo.** A square PNG uploaded somewhere public (IPFS or https). You paste its link on the
    launch page.
 
 ## Launch day (about 30 minutes)

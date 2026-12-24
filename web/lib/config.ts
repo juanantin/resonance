@@ -73,7 +73,7 @@ export interface RewardToken {
   pair: "S" | "USDC";
 }
 
-// Order matches the vault's token list. PLACEHOLDERS until Juan picks the five (Dec 2026): the
+// Order matches the vault's token list. Kept by Juan (24 Dec 2026): the
 // Sonic tokens with the deepest concentrated-liquidity pools against wS. wS is kept as S.
 export const TOKENS: RewardToken[] = [
   { id: 0, token: "S", symbol: "wS", colour: "#eef2fb", colourLight: "#3b4256", tokenAddress: "0x039e2fB66102314Ce7b64Ce5Ce3E5183bc94aD38", pair: "S" },

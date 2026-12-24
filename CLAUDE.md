@@ -23,7 +23,7 @@ RESONANCE is a replica of **Stockopolis ("Stock City")**. **The spec is
 | BNB | S: the income asset (native) and gas |
 | Flap tax token, 1% buy + 1% sell | $RESONANCE launched on Bullshot: a Uniswap v3 pool against wS, 1% fee; 0.6% of every trade to the token's fee recipient (the city), 0.4% to Bullshot |
 | Flap VaultEx + scheduled service | `BullshotRelay` is the fee recipient named at launch; the vault's `collectCreatorFees()` calls `relay.collectAll(token)` → Bullshot's collector pays wS (unwrapped to S, the tax) and $RESONANCE (burned); keeper bot |
-| 4 stock tokens | 5 reward tokens, PLACEHOLDERS until Juan picks: S (wS, kept), USDC, WETH, stS, SHADOW |
+| 4 stock tokens | 5 reward tokens (Juan, 24 Dec 2026): S (wS, kept), USDC, WETH, stS, SHADOW |
 | 4 streets, one stock each | 5 districts, one token each, fixed (no weekly vote) |
 | Chainlink / DEX average | The pools' own history: Uniswap v3 / Shadow `observe()`, 30-minute TWAP |
 | Beijing time deadline | Sunday 20:00 Rome time (the weekly Race only) |
@@ -31,7 +31,7 @@ RESONANCE is a replica of **Stockopolis ("Stock City")**. **The spec is
 ## Districts and tokens
 Index order matches the contracts and tests.
 
-| # | District | Colour | Landmark | Earns (placeholder) |
+| # | District | Colour | Landmark | Earns |
 |---|---|---|---|---|
 | 0 | Velocity | orange #ff7a3d | launch tower | SHADOW |
 | 1 | Echo | ice #8fd3ff | mirror dome | USDC |
@@ -95,7 +95,7 @@ edit `TOKENS` and `earns` in `web/lib/config.ts` and the pool of each new token 
    preview with sample data, test lab, live mode, `/launch` (14 steps). Rehearsed end to end on an
    anvil fork of Sonic (24 Dec 2026): launch through Bullshot, deploy, link, trade, keeper collect,
    a tower built through the site, keeper buy.
-8. Next: Juan picks the five reward tokens; test launch (`TEST-LAUNCH.md`); real launch only with
+8. Next: test launch (`TEST-LAUNCH.md`); real launch only with
    his go.
 
 ## Toolchain notes (cloud sessions)
